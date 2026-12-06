@@ -1,87 +1,2414 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <title>لقانا لايف المطور 🎙️</title>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-  <style>
-    body { font-family: 'Segoe UI', sans-serif; background: #121212; color: #fff; text-align: center; margin: 0; padding: 15px; }
-    .container { max-width: 500px; margin: 0 auto; background: #1e1e1e; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
-    #banner { background: #333; padding: 10px; margin-bottom: 15px; font-weight: bold; overflow: hidden; white-space: nowrap; }
-    .marquee { display: inline-block; animation: scroll 10s linear infinite; color: #ffd700; }
-    @keyframes scroll { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
-    .user-row { display: flex; justify-content: space-between; padding: 5px; margin: 5px 0; background: #2a2a2a; border-radius: 4px; }
-    .chat-box { background: #222; height: 180px; overflow-y: auto; padding: 10px; border-radius: 8px; margin-bottom: 10px; text-align: right; }
-    .msg-row { display: flex; justify-content: space-between; background: #2d2d2d; padding: 5px; margin: 5px 0; border-radius: 4px; }
-    .btn-action { background: #ff3366; color: #fff; border: none; padding: 2px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <!-- 1. البانر الترحيبي المتحرك والمتحكم به برمجياً -->
-    <div id="banner"><span id="bannerText" class="marquee">أهلاً بكم في تطبيق لقانا الصوتي المطور!</span></div>
-    
-    <h3>الأعضاء المتواجدون 👥</h3>
-    <div id="userList"></div>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>دردشة لقانا - Liqana Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <h3>الدردشة العامة 💬</h3>
-    <div id="chatBox" class="chat-box"></div>
-    <input type="text" id="chatInput" placeholder="اكتب رسالة..." style="width:75%; padding:8px; background:#2a2a2a; color:#fff; border:none; border-radius:4px;">
-    <button onclick="sendMsg()" style="width:20%; padding:8px; background:#25d366; color:#fff; border:none; border-radius:4px; cursor:pointer;">إرسال</button>
-  </div>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        darkbg: '#090d16',
+                        cardbg: '#111827',
+                        cardhover: '#182236',
+                    }
+                }
+            }
+        };
+    </script>
 
-  <script>
-    firebase.initializeApp({ databaseURL: "https://hashed-cht-default-rtdb.firebaseio.com" });
-    const db = firebase.database();
-    
-    // محاكاة لبيانات المستخدم الحالي (مالك الغرفة، من العراق 🇮🇶)
-    const user = { id: "owner_test", name: "المدير", role: "owner", color: "#ffd700", prefix: "👑 [المالك] ", country: "🇮🇶" };
-
-    // 1. مزامنة البانر الترحيبي لحظياً من قاعدة البيانات
-    db.ref('room_settings/banner').on('value', snap => {
-      document.getElementById('bannerText').innerText = snap.val() || "أهلاً بكم في لقانا لايف المطور!";
-    });
-
-    // 2. تحديث قائمة الأعضاء بالرتب، الألوان، وأزرار التحكم للمالك
-    db.ref('active_users').on('value', snap => {
-      const list = document.getElementById('userList');
-      list.innerHTML = '';
-      snap.forEach(child => {
-        const u = child.val();
-        let actionButtons = '';
-        if (user.role === 'owner' && child.key !== user.id) {
-          actionButtons = `<button class="btn-action" onclick="kickUser('${child.key}')">طرد</button>`;
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #03050a;
+            color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
         }
-        list.innerHTML += `
-          <div class="user-row">
-            <span style="color: ${u.color}; font-weight: bold;">${u.country || '🌍'} ${u.prefix}${u.name}</span>
-            ${actionButtons}
-          </div>`;
-      });
-    });
 
-    // 3. إرسال وعرض وحذف الرسائل من قبل المالك
-    function sendMsg() {
-      const input = document.getElementById('chatInput');
-      if (!input.value.trim()) return;
-      db.ref('chat').push({ name: user.name, msg: input.value, color: user.color, prefix: user.prefix });
-      input.value = '';
-    }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #090d16; }
+        ::-webkit-scrollbar-thumb { background: #26324d; border-radius: 10px; }
 
-    db.ref('chat').limitToLast(20).on('child_added', snap => {
-      const c = snap.val();
-      const deleteBtn = (user.role === 'owner') ? `<button class="btn-action" onclick="deleteMsg('${snap.key}')">حذف</button>` : '';
-      document.getElementById('chatBox').innerHTML += `
-        <div class="msg-row" id="msg_${snap.key}">
-          <span><strong style="color:${c.color}">${c.prefix}${c.name}:</strong> ${c.msg}</span>
-          ${deleteBtn}
-        </div>`;
-    });
+        /* Animated Name Glow & Gradient Styles */
+        @keyframes shineFlow {
+            to { background-position: 220% center; }
+        }
+        @keyframes ownerPulse {
+            0%, 100% {
+                filter: drop-shadow(0 0 8px rgba(249, 115, 22, 0.9)) drop-shadow(0 0 18px rgba(234, 88, 12, 0.75));
+            }
+            50% {
+                filter: drop-shadow(0 0 14px rgba(251, 146, 60, 1)) drop-shadow(0 0 28px rgba(220, 38, 38, 0.85));
+            }
+        }
 
-    // صلاحيات المالك الحصرية
-    function deleteMsg(msgId) { db.ref(`chat/${msgId}`).remove().then(() => document.getElementById(`msg_${msgId}`).remove()); }
-    function kickUser(userId) { db.ref(`active_users/${userId}`).remove(); }
-  </script>
+        /* Owner & Owner-Granted Exclusive Glowing Orange */
+        .glow-orange-royal {
+            background: linear-gradient(90deg, #ffedd5, #fb923c, #f97316, #ea580c, #fdba74, #ffedd5);
+            background-size: 220% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shineFlow 2.5s linear infinite, ownerPulse 2.4s ease-in-out infinite;
+            font-weight: 900;
+        }
+
+        .glow-purple {
+            color: #e879f9;
+            text-shadow: 0 0 8px rgba(192, 38, 211, 0.85), 0 0 16px rgba(147, 51, 234, 0.65);
+            font-weight: 800;
+        }
+        .glow-cyan {
+            color: #38bdf8;
+            text-shadow: 0 0 8px rgba(2, 132, 199, 0.85), 0 0 16px rgba(3, 105, 161, 0.65);
+            font-weight: 800;
+        }
+        .glow-emerald {
+            color: #34d399;
+            text-shadow: 0 0 8px rgba(5, 150, 105, 0.85), 0 0 16px rgba(4, 120, 87, 0.65);
+            font-weight: 800;
+        }
+        .glow-rose {
+            color: #fb7185;
+            text-shadow: 0 0 8px rgba(225, 29, 72, 0.85), 0 0 16px rgba(190, 18, 60, 0.65);
+            font-weight: 800;
+        }
+        .glow-gold {
+            color: #fbbf24;
+            text-shadow: 0 0 8px rgba(217, 119, 6, 0.85), 0 0 16px rgba(180, 83, 9, 0.65);
+            font-weight: 800;
+        }
+        .guest-name {
+            color: #cbd5e1;
+            font-weight: 600;
+        }
+
+        /* Moving Welcome Marquee */
+        @keyframes marqueeScroll {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        .marquee-track {
+            display: inline-block;
+            white-space: nowrap;
+            animation: marqueeScroll 18s linear infinite;
+        }
+        .marquee-track:hover {
+            animation-play-state: paused;
+        }
+
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-up {
+            animation: fadeSlideUp 0.22s ease-out forwards;
+        }
+
+        /* Room Theme Color Palettes */
+        .room-theme-slate {
+            --room-accent: #f59e0b;
+            --room-header: #111827;
+            --room-bg: linear-gradient(180deg, #090d16 0%, #060911 100%);
+        }
+        .room-theme-orange {
+            --room-accent: #f97316;
+            --room-header: #2b1205;
+            --room-bg: linear-gradient(180deg, #1d0c04 0%, #0b0502 100%);
+        }
+        .room-theme-emerald {
+            --room-accent: #10b981;
+            --room-header: #06251e;
+            --room-bg: linear-gradient(180deg, #051c16 0%, #030d0b 100%);
+        }
+        .room-theme-sapphire {
+            --room-accent: #3b82f6;
+            --room-header: #091c3b;
+            --room-bg: linear-gradient(180deg, #06142b 0%, #040914 100%);
+        }
+        .room-theme-purple {
+            --room-accent: #a855f7;
+            --room-header: #1f0b38;
+            --room-bg: linear-gradient(180deg, #140726 0%, #090410 100%);
+        }
+        .room-theme-crimson {
+            --room-accent: #f43f5e;
+            --room-header: #2b0a14;
+            --room-bg: linear-gradient(180deg, #1c060d 0%, #0b0306 100%);
+        }
+        .room-theme-teal {
+            --room-accent: #14b8a6;
+            --room-header: #072624;
+            --room-bg: linear-gradient(180deg, #051c1b 0%, #030d0d 100%);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen bg-[#03050a] sm:p-4">
+
+    <!-- Main Mobile-First App Shell -->
+    <div id="app-shell" class="relative w-full max-w-[470px] h-[100dvh] sm:h-[860px] bg-darkbg sm:rounded-[2rem] sm:border sm:border-slate-800 shadow-2xl shadow-black overflow-hidden flex flex-col">
+
+        <!-- Toast Notifications -->
+        <div id="toast-container" class="fixed sm:absolute top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[415px] pointer-events-none flex flex-col gap-2"></div>
+
+        <!-- ======================================================= -->
+        <!-- SCREEN 0: PERMANENT IP BAN SCREEN                       -->
+        <!-- ======================================================= -->
+        <div id="screen-banned" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-red-950/45 to-darkbg">
+            <div class="w-24 h-24 rounded-full bg-red-500/15 border-2 border-red-500 flex items-center justify-center mb-5 shadow-lg shadow-red-500/20">
+                <i class="fa-solid fa-ban text-5xl text-red-500"></i>
+            </div>
+            <h1 class="text-2xl font-black text-red-400 mb-2">تم حظر جهازك نهائياً (IP Ban)</h1>
+            <p class="text-slate-300 text-sm leading-relaxed mb-6">
+                تم حظر عنوان الشبكة الخاص بك (<span id="banned-ip-display" class="font-mono text-red-300">185.94.210.44</span>) من دخول التطبيق بواسطة <strong class="text-orange-400">مالك التطبيق</strong>.
+            </p>
+            <button type="button" id="btn-simulate-new-ip" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition cursor-pointer">
+                <i class="fa-solid fa-rotate-right ml-1"></i> محاكاة تغيير IP الجهاز (للتجربة)
+            </button>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SCREEN 1: WELCOME & LOGIN SCREEN                        -->
+        <!-- ======================================================= -->
+        <div id="screen-welcome" class="flex-1 flex flex-col overflow-y-auto">
+
+            <!-- Moving Welcome Marquee (Controlled ONLY by App Owner) -->
+            <div id="welcome-marquee-banner" class="bg-gradient-to-r from-amber-950 via-orange-950 to-amber-950 border-b border-amber-500/40 py-2.5 overflow-hidden relative flex items-center shadow-md shrink-0">
+                <span class="z-10 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-[11px] font-black px-2.5 py-0.5 rounded-l-lg shadow shrink-0 flex items-center gap-1">
+                    <i class="fa-solid fa-crown"></i> لوحة الترحيب
+                </span>
+                <div class="flex-1 overflow-hidden">
+                    <div id="welcome-marquee-text" class="marquee-track text-xs font-bold text-amber-200 px-4">
+                        ✨ أهلاً وسهلاً بكم في دردشة لقانا الرسمية • تواصل مع أصدقائك من كافة الدول العربية واحصل على عضويتك الملكية المضيئة ✨
+                    </div>
+                </div>
+            </div>
+
+            <!-- Brand Header -->
+            <div class="p-6 pb-5 rounded-b-3xl bg-gradient-to-br from-orange-600/20 via-purple-900/25 to-cardbg border-b border-amber-500/20 text-center shadow-lg shrink-0">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-red-600 text-slate-950 flex items-center justify-center mx-auto mb-3 shadow-lg shadow-orange-500/25 text-3xl">
+                    <i class="fa-solid fa-comments"></i>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight mb-1">
+                    دردشة لقانا
+                </h1>
+                <p class="text-slate-400 text-xs font-semibold">
+                    غرف دردشة عربية • رتب ملكية مضيئة • إدارة وصلاحيات متكاملة
+                </p>
+            </div>
+
+            <!-- Login Form -->
+            <div class="p-5 flex-1 flex flex-col justify-between">
+                <form id="login-form" class="space-y-4" novalidate>
+                    <div class="bg-cardbg/95 border border-slate-800 rounded-2xl p-4 space-y-4 shadow-xl">
+                        <div>
+                            <label for="login-name" class="block text-xs font-extrabold text-slate-200 mb-1.5">
+                                <i class="fa-solid fa-user text-amber-400 ml-1"></i> الاسم المستعار أو الممنوح <span class="text-red-400">*</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 right-3.5 flex items-center text-slate-400">
+                                    <i class="fa-solid fa-signature"></i>
+                                </span>
+                                <input type="text" id="login-name" placeholder="اكتب اسمك هنا..." maxlength="24" autocomplete="off"
+                                    class="w-full bg-darkbg border border-slate-700 focus:border-amber-500 rounded-xl py-3 pr-10 pl-4 text-sm text-white placeholder-slate-500 outline-none transition">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="login-pin" class="block text-xs font-extrabold text-amber-300 mb-1.5">
+                                <i class="fa-solid fa-key text-amber-400 ml-1"></i> الرمز السري الممنوح (اختياري للزوار)
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 right-3.5 flex items-center text-amber-400">
+                                    <i class="fa-solid fa-lock"></i>
+                                </span>
+                                <input type="text" id="login-pin" inputmode="numeric" placeholder="أدخل الرمز الممنوح (أو اتركه فارغاً للزائر)" autocomplete="off"
+                                    class="w-full bg-darkbg border border-amber-500/40 focus:border-amber-400 rounded-xl py-3 pr-10 pl-4 text-sm text-amber-200 placeholder-slate-500 outline-none transition font-mono">
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                                <i class="fa-solid fa-shield-halved text-amber-400 ml-1"></i>
+                                أي دخول جديد بدون رمز ممنوح يدخل كـ <strong class="text-slate-200">زائر</strong> فقط. الرتب والماستر والملكيين يتطلبون رمزاً ممنوحاً، والأسماء الممنوحة مقفلة برمزها.
+                            </p>
+                        </div>
+
+                        <button type="submit" id="btn-enter-app"
+                            class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-black text-base shadow-lg shadow-orange-500/25 transition transform active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2">
+                            <span>دخول التطبيق</span>
+                            <i class="fa-solid fa-arrow-left"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Quick Test Buttons (Guest & Pre-Granted Accounts Only) -->
+                <div class="mt-5 pt-4 border-t border-slate-800/80">
+                    <p class="text-[11px] text-center text-slate-400 font-bold mb-2.5">
+                        دخول تجريبي سريع (زائر أو حسابات برمز ممنوح):
+                    </p>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" id="btn-quick-guest"
+                            class="p-2.5 rounded-xl bg-slate-800/85 hover:bg-slate-700 border border-slate-700 text-center transition cursor-pointer">
+                            <i class="fa-solid fa-user text-slate-300 text-xs mb-1 block"></i>
+                            <span class="text-[11px] font-extrabold text-slate-200 block">دخول زائر</span>
+                        </button>
+
+                        <button type="button" id="btn-quick-vip"
+                            class="p-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-center transition cursor-pointer">
+                            <i class="fa-solid fa-gem text-sky-400 text-xs mb-1 block"></i>
+                            <span class="text-[11px] font-extrabold text-sky-300 block">ملكي (2222)</span>
+                        </button>
+
+                        <button type="button" id="btn-quick-master"
+                            class="p-2.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-center transition cursor-pointer">
+                            <i class="fa-solid fa-star text-purple-400 text-xs mb-1 block"></i>
+                            <span class="text-[11px] font-extrabold text-purple-300 block">ماستر (1111)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SCREEN 2: COUNTRIES & ROOMS LOBBY                       -->
+        <!-- ======================================================= -->
+        <div id="screen-lobby" class="hidden flex-1 flex flex-col overflow-hidden">
+
+            <!-- Moving Welcome Marquee in Lobby -->
+            <div id="lobby-marquee-banner" class="bg-gradient-to-r from-amber-950 via-orange-950 to-amber-950 border-b border-amber-500/35 py-2 overflow-hidden relative flex items-center shrink-0">
+                <span class="z-10 bg-amber-500/20 text-amber-300 border-l border-amber-500/30 text-[10px] font-black px-2.5 py-0.5 shrink-0">
+                    <i class="fa-solid fa-bullhorn ml-1"></i>إعلان
+                </span>
+                <div class="flex-1 overflow-hidden">
+                    <div id="lobby-marquee-text" class="marquee-track text-xs font-bold text-amber-200 px-4">
+                        ✨ أهلاً وسهلاً بكم في دردشة لقانا الرسمية • تواصل مع أصدقائك من كافة الدول العربية واحصل على عضويتك الملكية المضيئة ✨
+                    </div>
+                </div>
+            </div>
+
+            <!-- Current User Bar -->
+            <div class="p-3.5 bg-cardbg border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                <div id="lobby-user-profile-btn" class="flex items-center gap-2.5 cursor-pointer min-w-0">
+                    <img id="lobby-user-avatar" src="" alt="Avatar" class="w-10 h-10 rounded-full object-cover border-2 border-amber-500/60 bg-slate-800 shrink-0">
+                    <div class="truncate">
+                        <div class="flex items-center gap-1.5">
+                            <span id="lobby-user-name" class="text-sm font-bold truncate">المستخدم</span>
+                            <span id="lobby-user-badge" class="text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0">رتبة</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 truncate">اضغط لعرض أو تعديل ملفك الشخصي</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="btn-open-owner-panel"
+                        class="hidden px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-600 hover:from-amber-400 hover:to-red-500 text-white text-xs font-black shadow-lg shadow-orange-500/25 flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-crown"></i>
+                        <span>لوحة المالك</span>
+                    </button>
+
+                    <button type="button" id="btn-logout" title="تسجيل الخروج"
+                        class="p-2.5 rounded-xl bg-slate-800 hover:bg-red-500/20 text-slate-300 hover:text-red-400 border border-slate-700 transition cursor-pointer">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Global Broadcast Banner in Lobby -->
+            <div id="lobby-broadcast-box" class="hidden px-4 py-2.5 bg-gradient-to-r from-amber-600/30 via-orange-600/30 to-red-600/30 border-b border-amber-400/50 flex items-center justify-between gap-2 fade-up shrink-0">
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="w-6 h-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-tower-broadcast text-[11px]"></i>
+                    </span>
+                    <div>
+                        <span class="font-black text-amber-300 block text-[10px]">رسالة عامة من مالك التطبيق:</span>
+                        <span id="lobby-broadcast-text" class="text-white font-bold"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Heading -->
+            <div class="px-4 pt-4 pb-2 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btn-back-countries" class="hidden w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 cursor-pointer">
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                    <h2 id="lobby-section-title" class="text-base font-black text-white flex items-center gap-2">
+                        <i class="fa-solid fa-earth-asia text-amber-400"></i> اختر الدولة للدردشة
+                    </h2>
+                </div>
+                <span id="lobby-online-pill" class="text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-full">
+                    <i class="fa-solid fa-circle text-[8px] ml-1 animate-pulse"></i> 214 متصل
+                </span>
+            </div>
+
+            <!-- Countries Container -->
+            <div id="countries-container" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+
+            <!-- Rooms Container -->
+            <div id="rooms-container" class="hidden flex-1 overflow-y-auto p-4 space-y-3"></div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SCREEN 3: LIVE CHAT ROOM                                -->
+        <!-- ======================================================= -->
+        <div id="screen-chat" class="hidden flex-1 flex flex-col overflow-hidden relative room-theme-slate">
+
+            <!-- Room Header -->
+            <div id="chat-header" style="background-color: var(--room-header, #111827); border-color: var(--room-accent, #f59e0b);" class="px-3.5 py-3 border-b-2 flex items-center justify-between z-10 shadow-md shrink-0 transition-colors">
+                <div class="flex items-center gap-2.5 overflow-hidden">
+                    <button type="button" id="btn-exit-room" class="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 flex items-center justify-center text-slate-200 shrink-0 transition cursor-pointer">
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                    <div class="overflow-hidden">
+                        <div class="flex items-center gap-1.5">
+                            <span id="chat-room-flag" class="text-base">🇮🇶</span>
+                            <h3 id="chat-room-title" class="text-sm font-black text-white truncate">غرفة بغداد الرئيسية</h3>
+                        </div>
+                        <p id="chat-room-meta" class="text-[11px] text-slate-300 truncate">الماستر: ماستر بغداد</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <!-- Room Master / App Owner Room Controls (Inside Room Only) -->
+                    <button type="button" id="btn-open-room-controls"
+                        class="hidden px-2.5 py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/50 text-purple-200 text-xs font-extrabold items-center gap-1 transition cursor-pointer">
+                        <i class="fa-solid fa-sliders"></i>
+                        <span>إدارة الغرفة</span>
+                    </button>
+
+                    <!-- Online Users Toggle -->
+                    <button type="button" id="btn-open-users-drawer"
+                        class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 flex items-center gap-1.5 text-xs font-bold text-emerald-400 transition cursor-pointer">
+                        <i class="fa-solid fa-users"></i>
+                        <span id="chat-users-count">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Global Broadcast Banner in Chat -->
+            <div id="chat-broadcast-box" class="hidden px-3.5 py-2.5 bg-gradient-to-r from-amber-600/35 via-orange-600/35 to-red-600/35 border-b border-amber-400/50 flex items-center justify-between gap-2 fade-up shrink-0">
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="w-6 h-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-bullhorn text-[11px]"></i>
+                    </span>
+                    <div>
+                        <span class="font-black text-amber-300 block text-[10px]">رسالة عامة من مالك التطبيق:</span>
+                        <span id="chat-broadcast-text" class="text-white font-bold"></span>
+                    </div>
+                </div>
+                <button type="button" id="btn-dismiss-chat-broadcast" class="text-slate-300 hover:text-white text-xs p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Messages Feed -->
+            <div id="chat-feed" style="background: var(--room-bg, linear-gradient(180deg, #090d16 0%, #060911 100%));" class="flex-1 overflow-y-auto p-3.5 space-y-3 transition-all"></div>
+
+            <!-- Muted Notice -->
+            <div id="chat-muted-notice" class="hidden px-4 py-2 bg-red-500/20 border-t border-red-500/40 text-red-300 text-xs font-bold text-center shrink-0">
+                <i class="fa-solid fa-microphone-slash ml-1"></i> أنت مكتوم حالياً في هذه الغرفة.
+            </div>
+
+            <!-- Message Composer -->
+            <form id="chat-message-form" class="p-3 bg-cardbg border-t border-slate-800 flex items-center gap-2 shrink-0">
+                <button type="button" id="btn-emoji-picker" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 flex items-center justify-center shrink-0 transition cursor-pointer">
+                    <i class="fa-regular fa-face-smile text-lg"></i>
+                </button>
+                <input type="text" id="chat-message-input" placeholder="اكتب رسالتك هنا..." autocomplete="off"
+                    class="flex-1 bg-darkbg border border-slate-700 focus:border-amber-500 rounded-xl py-2.5 px-3.5 text-sm text-white placeholder-slate-500 outline-none transition">
+                <button type="submit" id="btn-send-chat" class="w-11 h-10 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold flex items-center justify-center shrink-0 shadow transition cursor-pointer">
+                    <i class="fa-solid fa-paper-plane rotate-180"></i>
+                </button>
+            </form>
+
+            <!-- Online Users Drawer -->
+            <div id="users-drawer-backdrop" class="hidden absolute inset-0 bg-black/65 z-20"></div>
+            <div id="users-drawer" class="hidden absolute top-0 bottom-0 left-0 w-[84%] max-w-[330px] bg-cardbg border-r border-slate-800 z-30 flex flex-col shadow-2xl fade-up">
+                <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/70">
+                    <h4 class="text-sm font-black text-white flex items-center gap-2">
+                        <i class="fa-solid fa-users-viewfinder text-emerald-400"></i> المتواجدون في الغرفة
+                    </h4>
+                    <button type="button" id="btn-close-users-drawer" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="px-3 py-2 bg-slate-900/40 border-b border-slate-800/60 text-[10px] text-slate-400 text-center">
+                    الترتيب: المالك ◄ الماستر ◄ المشرفين ◄ الملكيين ◄ الزوار
+                </div>
+                <div id="users-drawer-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+            </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- MODAL 1: USER PROFILE & MODERATION                      -->
+        <!-- ======================================================= -->
+        <div id="modal-profile" class="hidden absolute inset-0 bg-black/75 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="w-full bg-cardbg border-t sm:border border-slate-700 rounded-t-3xl sm:rounded-3xl max-h-[90%] overflow-y-auto p-5 shadow-2xl fade-up">
+                <div class="flex justify-between items-center mb-3">
+                    <span id="profile-role-badge" class="px-3 py-1 rounded-full text-xs font-extrabold">الرتبة</span>
+                    <button type="button" id="btn-close-profile" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- User Details -->
+                <div class="flex flex-col items-center text-center mb-4">
+                    <div class="relative mb-3">
+                        <img id="profile-avatar" src="" alt="Avatar" class="w-20 h-20 rounded-full object-cover border-2 border-amber-400 shadow-lg bg-slate-800">
+                        <span id="profile-owner-crown" class="hidden absolute -top-2 -right-1 w-7 h-7 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center text-xs shadow">
+                            <i class="fa-solid fa-crown"></i>
+                        </span>
+                    </div>
+                    <h3 id="profile-name" class="text-xl font-black mb-1">الاسم</h3>
+                    <p id="profile-bio" class="text-xs text-slate-300 bg-darkbg/90 border border-slate-800 rounded-xl px-4 py-2.5 w-full leading-relaxed">
+                        لا توجد سيرة ذاتية.
+                    </p>
+                    <div id="profile-ip-badge" class="hidden mt-2 px-3 py-1 rounded-lg bg-red-950/50 border border-red-500/30 text-[11px] font-mono text-red-300">
+                        IP: <span id="profile-ip-value">185.94.210.44</span>
+                    </div>
+                </div>
+
+                <!-- Self Profile Editor (Non-Guest Users) -->
+                <div id="profile-self-editor" class="hidden space-y-3 pt-3 border-t border-slate-800 mb-4">
+                    <h4 class="text-xs font-extrabold text-amber-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-user-pen"></i> تعديل ملفك التعريفي واللون
+                    </h4>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">السيرة الذاتية (Bio)</label>
+                        <input type="text" id="self-bio-input" maxlength="100" placeholder="اكتب نبذة عنك..."
+                            class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500">
+                    </div>
+
+                    <div id="self-glow-picker-wrap">
+                        <label class="block text-[11px] text-slate-400 mb-1">لون توهج اسمك</label>
+                        <div class="grid grid-cols-5 gap-1.5" id="self-glow-options">
+                            <button type="button" data-glow="glow-gold" class="py-1.5 rounded-lg bg-amber-500/20 border border-amber-500 text-[10px] font-bold text-amber-300 cursor-pointer">ذهبي</button>
+                            <button type="button" data-glow="glow-purple" class="py-1.5 rounded-lg bg-purple-500/20 border border-purple-500 text-[10px] font-bold text-purple-300 cursor-pointer">بنفسجي</button>
+                            <button type="button" data-glow="glow-cyan" class="py-1.5 rounded-lg bg-sky-500/20 border border-sky-500 text-[10px] font-bold text-sky-300 cursor-pointer">سماوي</button>
+                            <button type="button" data-glow="glow-emerald" class="py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500 text-[10px] font-bold text-emerald-300 cursor-pointer">زمردي</button>
+                            <button type="button" data-glow="glow-rose" class="py-1.5 rounded-lg bg-rose-500/20 border border-rose-500 text-[10px] font-bold text-rose-300 cursor-pointer">وردي</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-[11px] text-slate-400">الصورة الشخصية (رفع صورة أو رابط)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="self-avatar-url" placeholder="رابط الصورة https://..." class="flex-1 bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500">
+                            <label class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-amber-300 font-bold cursor-pointer shrink-0 flex items-center gap-1">
+                                <i class="fa-solid fa-upload"></i> ملف
+                                <input type="file" id="self-avatar-file" accept="image/*" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btn-save-self-profile" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition cursor-pointer">
+                        حفظ التعديلات
+                    </button>
+                </div>
+
+                <!-- Moderation & Role Assignment Section -->
+                <div id="profile-mod-section" class="hidden space-y-3 pt-3 border-t border-slate-800">
+                    <h4 class="text-xs font-extrabold text-purple-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-gavel"></i> صلاحيات التحكم والرتب
+                    </h4>
+
+                    <!-- Assign Rank, Glow Color & Code (Owner & Current Room Master only) -->
+                    <div id="profile-rank-box" class="hidden bg-darkbg p-3 rounded-2xl border border-slate-800 space-y-2.5">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">الرتبة الممنوحة</label>
+                                <select id="mod-role-select" class="w-full bg-cardbg border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none"></select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">لون توهج الاسم</label>
+                                <select id="mod-glow-select" class="w-full bg-cardbg border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none">
+                                    <option value="glow-gold">ذهبي مضيء</option>
+                                    <option value="glow-purple">بنفسجي نيون</option>
+                                    <option value="glow-cyan">سماوي مضيء</option>
+                                    <option value="glow-emerald">زمردي ملكي</option>
+                                    <option value="glow-rose">وردي متوهج</option>
+                                    <option id="mod-option-orange-glow" value="glow-orange-royal" class="hidden">برتقالي متوهج (حصري للمالك)</option>
+                                    <option value="guest-name">بدون إضاءة</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="mod-pin-input" placeholder="رمز سري ممنوح (مثال: 4455)" class="flex-1 bg-cardbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                            <button type="button" id="btn-grant-member-rank" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shrink-0 cursor-pointer">
+                                منح وحفظ
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mute / Kick / Room Ban / Permanent IP Ban -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="btn-mod-mute" class="py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-microphone-slash"></i> كتم / فك الكتم
+                        </button>
+                        <button type="button" id="btn-mod-kick" class="py-2.5 px-3 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/40 text-orange-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-door-open"></i> طرد من الغرفة
+                        </button>
+                        <button type="button" id="btn-mod-roomban" class="py-2.5 px-3 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-user-slash"></i> حظر من الغرفة
+                        </button>
+                        <button type="button" id="btn-mod-ipban" class="hidden py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-lg shadow-red-600/30 cursor-pointer">
+                            <i class="fa-solid fa-ban"></i> حظر IP نهائي
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- MODAL 2: APP OWNER MASTER CONTROL PANEL                 -->
+        <!-- ======================================================= -->
+        <div id="modal-owner-panel" class="hidden absolute inset-0 bg-black/80 z-40 flex items-center justify-center p-3">
+            <div class="w-full bg-cardbg border border-amber-500/50 rounded-3xl max-h-[92%] flex flex-col overflow-hidden shadow-2xl fade-up">
+                <div class="p-4 bg-gradient-to-r from-amber-600/25 via-orange-600/20 to-red-600/25 border-b border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-crown text-amber-400"></i>
+                        <h3 class="text-sm font-black text-white">لوحة تحكم مالك التطبيق</h3>
+                    </div>
+                    <button type="button" id="btn-close-owner-panel" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Owner Panel Tabs -->
+                <div class="flex border-b border-slate-800 bg-darkbg/70 text-[11px] font-bold overflow-x-auto">
+                    <button type="button" data-owner-tab="marquee" class="owner-tab-btn flex-1 py-2.5 px-2 text-amber-400 border-b-2 border-amber-400 cursor-pointer whitespace-nowrap">الترحيب</button>
+                    <button type="button" data-owner-tab="broadcast" class="owner-tab-btn flex-1 py-2.5 px-2 text-slate-400 cursor-pointer whitespace-nowrap">رسالة عامة</button>
+                    <button type="button" data-owner-tab="countries" class="owner-tab-btn flex-1 py-2.5 px-2 text-slate-400 cursor-pointer whitespace-nowrap">الدول والغرف</button>
+                    <button type="button" data-owner-tab="royal" class="owner-tab-btn flex-1 py-2.5 px-2 text-slate-400 cursor-pointer whitespace-nowrap">الرتب والرموز</button>
+                    <button type="button" data-owner-tab="bans" class="owner-tab-btn flex-1 py-2.5 px-2 text-slate-400 cursor-pointer whitespace-nowrap">حظر IP</button>
+                </div>
+
+                <!-- Owner Panel Bodies -->
+                <div class="p-4 overflow-y-auto flex-1 space-y-4">
+
+                    <!-- Tab 1: Moving Welcome Marquee -->
+                    <div id="owner-panel-marquee" class="owner-tab-panel space-y-3">
+                        <p class="text-xs text-slate-300">تحكم كامل بشريط الترحيب المتحرك أعلى التطبيق (حصري لمالك التطبيق):</p>
+                        <textarea id="owner-marquee-input" rows="3" class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-500 outline-none"></textarea>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">لون الشريط المتحرك</label>
+                            <select id="owner-marquee-style" class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                                <option value="from-amber-950 via-orange-950 to-amber-950">ذهبي وبرتقالي ملكي</option>
+                                <option value="from-purple-950 via-indigo-950 to-purple-950">بنفسجي ونيلي</option>
+                                <option value="from-emerald-950 via-teal-950 to-emerald-950">أخضر زمردي</option>
+                                <option value="from-rose-950 via-red-950 to-rose-950">أحمر قرمزي</option>
+                            </select>
+                        </div>
+                        <button type="button" id="btn-save-marquee" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition cursor-pointer">
+                            حفظ شريط الترحيب المتحرك
+                        </button>
+                    </div>
+
+                    <!-- Tab 2: Global Broadcast -->
+                    <div id="owner-panel-broadcast" class="owner-tab-panel hidden space-y-3">
+                        <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+                            <i class="fa-solid fa-tower-broadcast ml-1 text-amber-400"></i>
+                            إرسال إعلان عام فوري يظهر في <strong>كافة الغرف والتطبيق</strong>.
+                        </div>
+                        <textarea id="owner-broadcast-input" rows="3" placeholder="اكتب رسالتك العامة لجميع الغرف..." class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-500 outline-none"></textarea>
+                        <div class="flex gap-2">
+                            <button type="button" id="btn-send-global-broadcast" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-extrabold text-xs shadow-lg transition cursor-pointer">
+                                إرسال لكافة الغرف
+                            </button>
+                            <button type="button" id="btn-clear-global-broadcast" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer">
+                                مسح
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: Countries & Rooms -->
+                    <div id="owner-panel-countries" class="owner-tab-panel hidden space-y-4">
+                        <div>
+                            <h4 class="text-xs font-extrabold text-amber-400 mb-2">فتح / إغلاق الدول</h4>
+                            <div id="owner-countries-list" class="space-y-1.5"></div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-800 space-y-2">
+                            <h4 class="text-xs font-extrabold text-emerald-400">إضافة دولة جديدة</h4>
+                            <div class="flex gap-2">
+                                <input type="text" id="owner-new-country-flag" placeholder="العلم (🇶🇦)" class="w-20 bg-darkbg border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white text-center">
+                                <input type="text" id="owner-new-country-name" placeholder="اسم الدولة (قطر)" class="flex-1 bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                                <button type="button" id="btn-owner-add-country" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">إضافة</button>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-800 space-y-2.5">
+                            <h4 class="text-xs font-extrabold text-purple-400">فتح غرفة جديدة وتعيين ماستر ولون</h4>
+                            <select id="owner-room-country-select" class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"></select>
+                            <input type="text" id="owner-new-room-name" placeholder="اسم الغرفة (مثال: مجلس الدوحة)" class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" id="owner-new-room-master" placeholder="اسم الماستر" class="bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                                <input type="text" id="owner-new-room-master-pin" placeholder="رمز الماستر (مثال: 3333)" class="bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                            </div>
+                            <select id="owner-new-room-theme" class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"></select>
+                            <input type="text" id="owner-new-room-pass" placeholder="رمز قفل الغرفة (اتركه فارغاً للعامة)" class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                            <button type="button" id="btn-owner-create-room" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs cursor-pointer">
+                                + إنشاء الغرفة
+                            </button>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-800 space-y-2">
+                            <h4 class="text-xs font-extrabold text-red-400">حذف غرفة</h4>
+                            <div class="flex gap-2">
+                                <select id="owner-delete-room-select" class="flex-1 bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"></select>
+                                <button type="button" id="btn-owner-delete-room" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold cursor-pointer">حذف</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 4: Grant Royal / Master / Mod Accounts & Codes -->
+                    <div id="owner-panel-royal" class="owner-tab-panel hidden space-y-3">
+                        <p class="text-xs text-slate-400">منح اسم ورتبة ولون مضيء برمز سري مقفل (بما في ذلك اللون البرتقالي المتوهج الحصري للمالك):</p>
+                        <input type="text" id="owner-grant-name" placeholder="الاسم الممنوح" class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                        <input type="text" id="owner-grant-pin" placeholder="الرمز السري الممنوح (مثال: 8888)" class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                        <div class="grid grid-cols-2 gap-2">
+                            <select id="owner-grant-role" class="bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                                <option value="vip">عضو ملكي VIP</option>
+                                <option value="master">ماستر غرفة</option>
+                                <option value="mod">مشرف غرفة</option>
+                            </select>
+                            <select id="owner-grant-glow" class="bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                                <option value="glow-orange-royal">برتقالي متوهج (حصري للمالك)</option>
+                                <option value="glow-gold">ذهبي مضيء</option>
+                                <option value="glow-purple">بنفسجي نيون</option>
+                                <option value="glow-cyan">سماوي متوهج</option>
+                                <option value="glow-emerald">زمردي ملكي</option>
+                                <option value="glow-rose">وردي متوهج</option>
+                            </select>
+                        </div>
+                        <button type="button" id="btn-owner-grant-account" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-extrabold text-xs cursor-pointer">
+                            منح وقفل الاسم بالرمز
+                        </button>
+
+                        <div class="pt-2">
+                            <h5 class="text-[11px] font-bold text-slate-400 mb-1.5">العضويات والرموز الممنوحة حالياً:</h5>
+                            <div id="owner-granted-list" class="space-y-1.5 text-xs"></div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 5: Permanent IP Bans -->
+                    <div id="owner-panel-bans" class="owner-tab-panel hidden space-y-2.5">
+                        <p class="text-xs text-slate-400">عناوين الـ IP المحظورة نهائياً من التطبيق:</p>
+                        <div id="owner-ip-list" class="space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- MODAL 3: ROOM MASTER / OWNER ROOM CONTROLS              -->
+        <!-- ======================================================= -->
+        <div id="modal-room-controls" class="hidden absolute inset-0 bg-black/80 z-40 flex items-center justify-center p-4">
+            <div class="w-full max-w-sm bg-cardbg border border-purple-500/40 rounded-3xl overflow-hidden shadow-2xl fade-up">
+                <div class="p-4 bg-purple-950/50 border-b border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-palette text-purple-400"></i>
+                        <h3 class="text-sm font-black text-white">إدارة وتلوين الغرفة</h3>
+                    </div>
+                    <button type="button" id="btn-close-room-controls" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="p-4 space-y-3.5 text-xs">
+                    <p class="text-slate-400 text-[11px]">إعدادات الغرفة: <span id="rc-room-name" class="text-purple-300 font-bold"></span></p>
+
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">تغيير لون الغرفة (Theme Color)</label>
+                        <select id="rc-theme-select" class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-purple-500"></select>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">رسالة الترحيب داخل الغرفة</label>
+                        <input type="text" id="rc-welcome-input" placeholder="اكتب ترحيب الغرفة..." class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-purple-500">
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-300 mb-1">رمز قفل الغرفة (اتركه فارغاً لتكون مفتوحة)</label>
+                        <input type="text" id="rc-pass-input" placeholder="رمز قفل الغرفة..." class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2 text-white outline-none focus:border-purple-500">
+                    </div>
+
+                    <div class="p-2.5 rounded-xl bg-darkbg border border-slate-800 text-[11px] text-slate-400 leading-relaxed">
+                        <i class="fa-solid fa-circle-info text-purple-400 ml-1"></i>
+                        لمنح رتبة أو رمز أو لون لعضو داخل الغرفة، أو لكتمه وطرده، اضغط على اسمه في الدردشة أو في قائمة المتواجدين.
+                    </div>
+
+                    <button type="button" id="btn-save-room-controls" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold transition cursor-pointer">
+                        حفظ إعدادات ولون الغرفة
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- MODAL 4: LOCKED ROOM CODE PROMPT                        -->
+        <!-- ======================================================= -->
+        <div id="modal-room-unlock" class="hidden absolute inset-0 bg-black/80 z-40 flex items-center justify-center p-5">
+            <div class="w-full max-w-xs bg-cardbg border border-amber-500/40 rounded-3xl p-5 text-center shadow-2xl fade-up">
+                <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto mb-3 text-xl">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <h3 class="text-base font-black text-white mb-1">غرفة مقفلة برمز</h3>
+                <p class="text-xs text-slate-400 mb-4">أدخل رمز الدخول الخاص بالغرفة (رمز الغرفة المقفلة الافتراضية: <span class="text-amber-400 font-mono">1234</span>)</p>
+                <input type="text" id="unlock-room-code-input" placeholder="رمز الغرفة..." class="w-full bg-darkbg border border-slate-700 rounded-xl px-3 py-2.5 text-center text-sm text-white mb-3 outline-none focus:border-amber-500">
+                <div class="flex gap-2">
+                    <button type="button" id="btn-cancel-unlock-room" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">إلغاء</button>
+                    <button type="button" id="btn-confirm-unlock-room" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer">دخول</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        (function () {
+            "use strict";
+
+            const OWNER_SECRET_CODE = "19951995";
+            const DEFAULT_MEMBER_AVATAR = "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&h=150&fit=crop";
+            const DEFAULT_GUEST_AVATAR = "https://placehold.co/150x150/1e293b/94a3b8?text=زائر";
+
+            const ROLE_RANK = {
+                owner: 100,
+                master: 80,
+                mod: 60,
+                vip: 40,
+                guest: 10
+            };
+
+            const ROLE_META = {
+                owner: { label: "مالك التطبيق", badge: "bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-sm" },
+                master: { label: "ماستر الغرفة", badge: "bg-purple-600/30 text-purple-300 border border-purple-500/50" },
+                mod: { label: "مشرف غرفة", badge: "bg-emerald-600/30 text-emerald-300 border border-emerald-500/50" },
+                vip: { label: "عضو ملكي VIP", badge: "bg-sky-600/30 text-sky-300 border border-sky-500/50" },
+                guest: { label: "زائر", badge: "bg-slate-800 text-slate-300 border border-slate-700" }
+            };
+
+            const ROOM_THEMES = {
+                "room-theme-slate": { label: "ليلي ذهبي", dot: "bg-amber-400" },
+                "room-theme-orange": { label: "برتقالي ملكي", dot: "bg-orange-500" },
+                "room-theme-emerald": { label: "أخضر زمردي", dot: "bg-emerald-500" },
+                "room-theme-sapphire": { label: "أزرق ياقوتي", dot: "bg-blue-500" },
+                "room-theme-purple": { label: "بنفسجي ملكي", dot: "bg-purple-500" },
+                "room-theme-crimson": { label: "أحمر قرمزي", dot: "bg-rose-500" },
+                "room-theme-teal": { label: "فيروزي أنيق", dot: "bg-teal-400" }
+            };
+
+            const state = {
+                deviceIp: "185.94.210.44",
+                bannedIps: ["102.44.19.88"],
+                marqueeText: "✨ أهلاً وسهلاً بكم في دردشة لقانا الرسمية • تواصل مع أصدقائك من كافة الدول العربية واحصل على عضويتك الملكية المضيئة ✨",
+                marqueeStyle: "from-amber-950 via-orange-950 to-amber-950",
+                globalBroadcast: "",
+                // Pre-registered / granted accounts with codes
+                grantedAccounts: [
+                    {
+                        id: "acc_master_1",
+                        username: "ماستر بغداد",
+                        pin: "1111",
+                        role: "master",
+                        assignedRoomId: "room_iq_1",
+                        glowClass: "glow-purple",
+                        avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop",
+                        bio: "ماستر غرفة بغداد الرئيسية • نرحب بجميع الأعضاء والزوار ✨",
+                        ip: "185.94.210.12"
+                    },
+                    {
+                        id: "acc_vip_1",
+                        username: "أمير الليل",
+                        pin: "2222",
+                        role: "vip",
+                        glowClass: "glow-cyan",
+                        avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop",
+                        bio: "عضو ملكي VIP 💎 تحياتي لكل المتواجدين في لقانا.",
+                        ip: "185.94.210.25"
+                    }
+                ],
+                countries: [
+                    { id: "c_iq", name: "العراق", flag: "🇮🇶", isOpen: true },
+                    { id: "c_sa", name: "السعودية", flag: "🇸🇦", isOpen: true },
+                    { id: "c_eg", name: "مصر", flag: "🇪🇬", isOpen: true },
+                    { id: "c_sy", name: "سوريا", flag: "🇸🇾", isOpen: true },
+                    { id: "c_jo", name: "الأردن", flag: "🇯🇴", isOpen: true },
+                    { id: "c_ae", name: "الإمارات", flag: "🇦🇪", isOpen: true },
+                    { id: "c_kw", name: "الكويت", flag: "🇰🇼", isOpen: true }
+                ],
+                rooms: [
+                    {
+                        id: "room_iq_1",
+                        countryId: "c_iq",
+                        name: "غرفة بغداد الرئيسية",
+                        masterName: "ماستر بغداد",
+                        themeClass: "room-theme-slate",
+                        welcomeNote: "أهلاً بكم في غرفة بغداد الرئيسية • احترام الجميع أساس الدردشة 🌹",
+                        password: "",
+                        bannedUserIds: []
+                    },
+                    {
+                        id: "room_iq_2",
+                        countryId: "c_iq",
+                        name: "ديوانية الديوانية والفرات",
+                        masterName: "ماستر بغداد",
+                        themeClass: "room-theme-emerald",
+                        welcomeNote: "حياكم الله في ديوانية الأصدقاء والسهرات الجميلة",
+                        password: "",
+                        bannedUserIds: []
+                    },
+                    {
+                        id: "room_iq_vip",
+                        countryId: "c_iq",
+                        name: "صالة كبار الشخصيات VIP",
+                        masterName: "ماستر بغداد",
+                        themeClass: "room-theme-purple",
+                        welcomeNote: "غرفة خاصة ومقفلة برمز 💎",
+                        password: "1234",
+                        bannedUserIds: []
+                    },
+                    {
+                        id: "room_sa_1",
+                        countryId: "c_sa",
+                        name: "مجلس الرياض العام",
+                        masterName: "ماستر الرياض",
+                        themeClass: "room-theme-orange",
+                        welcomeNote: "يا هلا ومسهلا بأهل الرياض وكل الضيوف",
+                        password: "",
+                        bannedUserIds: []
+                    },
+                    {
+                        id: "room_eg_1",
+                        countryId: "c_eg",
+                        name: "سهرة القاهرة والنيل",
+                        masterName: "ماستر القاهرة",
+                        themeClass: "room-theme-sapphire",
+                        welcomeNote: "أهلاً بيكم في سهرة القاهرة",
+                        password: "",
+                        bannedUserIds: []
+                    },
+                    {
+                        id: "room_sy_1",
+                        countryId: "c_sy",
+                        name: "ياسمين الشام - دمشق",
+                        masterName: "ماستر الشام",
+                        themeClass: "room-theme-crimson",
+                        welcomeNote: "منورين دردشة الشام",
+                        password: "",
+                        bannedUserIds: []
+                    },
+                    {
+                        id: "room_jo_1",
+                        countryId: "c_jo",
+                        name: "ديوان النشامى - عمان",
+                        masterName: "ماستر عمان",
+                        themeClass: "room-theme-teal",
+                        welcomeNote: "حيا الله النشامى في عمان",
+                        password: "",
+                        bannedUserIds: []
+                    },
+                    {
+                        id: "room_ae_1",
+                        countryId: "c_ae",
+                        name: "دردشة دبي الفخامة",
+                        masterName: "ماستر دبي",
+                        themeClass: "room-theme-orange",
+                        welcomeNote: "أهلاً بكم في دردشة دبي",
+                        password: "",
+                        bannedUserIds: []
+                    },
+                    {
+                        id: "room_kw_1",
+                        countryId: "c_kw",
+                        name: "ديوانية الكويت",
+                        masterName: "ماستر الكويت",
+                        themeClass: "room-theme-emerald",
+                        welcomeNote: "هلا بأهل الكويت وكل الأحبة",
+                        password: "",
+                        bannedUserIds: []
+                    }
+                ]
+            };
+
+            let currentUser = null;
+            let activeCountry = null;
+            let activeRoom = null;
+            let pendingRoom = null;
+            let roomParticipants = [];
+            let inspectedUserId = null;
+            let draftSelfGlow = "glow-gold";
+            let draftAvatarData = "";
+            let ambientTimer = null;
+
+            function normalizePin(val) {
+                if (!val) return "";
+                const ar = "٠١٢٣٤٥٦٧٨٩";
+                const fa = "۰۱۲۳۴۵۶۷۸۹";
+                return String(val)
+                    .replace(/[٠-٩]/g, ch => String(ar.indexOf(ch)))
+                    .replace(/[۰-۹]/g, ch => String(fa.indexOf(ch)))
+                    .trim();
+            }
+
+            function sanitizeText(str) {
+                const div = document.createElement("div");
+                div.textContent = String(str || "");
+                return div.innerHTML;
+            }
+
+            function showToast(msg, variant) {
+                try {
+                    const container = document.getElementById("toast-container");
+                    if (!container) return;
+                    const palette = {
+                        info: "bg-slate-800/95 border-slate-600 text-white",
+                        success: "bg-emerald-950/95 border-emerald-500 text-emerald-200",
+                        error: "bg-red-950/95 border-red-500 text-red-200",
+                        gold: "bg-amber-950/95 border-amber-400 text-amber-200"
+                    };
+                    const el = document.createElement("div");
+                    el.className = `px-4 py-3 rounded-2xl border text-xs font-bold shadow-2xl fade-up ${palette[variant] || palette.info}`;
+                    el.textContent = msg;
+                    container.appendChild(el);
+                    setTimeout(() => {
+                        el.style.opacity = "0";
+                        el.style.transition = "opacity 0.25s ease";
+                        setTimeout(() => el.remove(), 260);
+                    }, 3200);
+                } catch (_) {
+                    // Safe fallback
+                }
+            }
+
+            function showScreen(screenId) {
+                ["screen-banned", "screen-welcome", "screen-lobby", "screen-chat"].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.toggle("hidden", id !== screenId);
+                });
+            }
+
+            function isDeviceBanned() {
+                if (state.bannedIps.includes(state.deviceIp)) {
+                    document.getElementById("banned-ip-display").textContent = state.deviceIp;
+                    showScreen("screen-banned");
+                    return true;
+                }
+                return false;
+            }
+
+            function syncMarquee() {
+                const wText = document.getElementById("welcome-marquee-text");
+                const lText = document.getElementById("lobby-marquee-text");
+                const wBanner = document.getElementById("welcome-marquee-banner");
+                const lBanner = document.getElementById("lobby-marquee-banner");
+
+                if (wText) wText.textContent = state.marqueeText;
+                if (lText) lText.textContent = state.marqueeText;
+
+                if (wBanner) {
+                    wBanner.className = `bg-gradient-to-r ${state.marqueeStyle} border-b border-amber-500/40 py-2.5 overflow-hidden relative flex items-center shadow-md shrink-0`;
+                }
+                if (lBanner) {
+                    lBanner.className = `bg-gradient-to-r ${state.marqueeStyle} border-b border-amber-500/35 py-2 overflow-hidden relative flex items-center shrink-0`;
+                }
+            }
+
+            function populateThemeSelects() {
+                const selects = [
+                    document.getElementById("owner-new-room-theme"),
+                    document.getElementById("rc-theme-select")
+                ];
+                selects.forEach(sel => {
+                    if (!sel) return;
+                    sel.innerHTML = "";
+                    Object.keys(ROOM_THEMES).forEach(themeKey => {
+                        const opt = document.createElement("option");
+                        opt.value = themeKey;
+                        opt.textContent = ROOM_THEMES[themeKey].label;
+                        sel.appendChild(opt);
+                    });
+                });
+            }
+
+            // Strict Login & Role Enforcement
+            function handleLoginSubmit() {
+                try {
+                    if (isDeviceBanned()) return;
+
+                    const nameEl = document.getElementById("login-name");
+                    const pinEl = document.getElementById("login-pin");
+                    const username = (nameEl.value || "").trim();
+                    const pin = normalizePin(pinEl.value || "");
+
+                    if (!username) {
+                        showToast("⚠️ يرجى كتابة الاسم أولاً للدخول!", "error");
+                        nameEl.focus();
+                        return;
+                    }
+
+                    // 1. Secret App Owner PIN (19951995)
+                    if (pin === OWNER_SECRET_CODE) {
+                        currentUser = {
+                            id: "user_owner_main",
+                            username: username,
+                            pin: OWNER_SECRET_CODE,
+                            role: "owner",
+                            glowClass: "glow-orange-royal",
+                            avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop",
+                            bio: "مالك التطبيق الرسمي 👑",
+                            ip: state.deviceIp,
+                            isMuted: false
+                        };
+                        openLobby();
+                        showToast(`👑 تم دخولك كمالك للتطبيق (${username})`, "gold");
+                        return;
+                    }
+
+                    // 2. Check if username matches a pre-granted / locked account
+                    const matchedAccount = state.grantedAccounts.find(
+                        acc => acc.username.toLowerCase() === username.toLowerCase()
+                    );
+
+                    if (matchedAccount) {
+                        if (!pin || pin !== matchedAccount.pin) {
+                            showToast("🔒 هذا الاسم مقفل برمز ممنوح! أدخل الرمز الصحيح الخاص به أو ادخل كزائر باسم آخر.", "error");
+                            pinEl.focus();
+                            return;
+                        }
+                        const safeGlow = (matchedAccount.glowClass === "glow-orange-royal")
+                            ? "glow-orange-royal"
+                            : (matchedAccount.glowClass || "glow-gold");
+                        currentUser = {
+                            ...matchedAccount,
+                            glowClass: safeGlow,
+                            ip: state.deviceIp,
+                            isMuted: false
+                        };
+                        openLobby();
+                        showToast(`✨ أهلاً بك يا ${currentUser.username} (${ROLE_META[currentUser.role].label})`, "success");
+                        return;
+                    }
+
+                    // 3. If user typed a PIN that does not match any granted account
+                    if (pin !== "") {
+                        const matchedByPinOnly = state.grantedAccounts.find(acc => acc.pin === pin);
+                        if (matchedByPinOnly) {
+                            showToast(`⚠️ هذا الرمز مرتبط بالاسم (${matchedByPinOnly.username}). اكتب الاسم المطابق أو اترك الرمز فارغاً للدخول كزائر.`, "error");
+                            return;
+                        }
+                        showToast("❌ الرمز السري غير ممنوح! اترك حقل الرمز فارغاً للدخول كزائر.", "error");
+                        return;
+                    }
+
+                    // 4. Default new/ungranted login -> strictly Guest ('زائر')
+                    currentUser = {
+                        id: "guest_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+                        username: username,
+                        pin: "",
+                        role: "guest",
+                        glowClass: "guest-name",
+                        avatar: DEFAULT_GUEST_AVATAR,
+                        bio: "زائر في دردشة لقانا 👋",
+                        ip: state.deviceIp,
+                        isMuted: false
+                    };
+                    openLobby();
+                    showToast(`تم دخولك كزائر باسم (${username})`, "info");
+                } catch (err) {
+                    console.error("Login error:", err);
+                    showToast("حدث خطأ أثناء تسجيل الدخول", "error");
+                }
+            }
+
+            // Lobby & Navigation
+            function openLobby() {
+                if (!currentUser) return;
+                refreshLobbyHeader();
+                renderCountries();
+                showScreen("screen-lobby");
+            }
+
+            function refreshLobbyHeader() {
+                if (!currentUser) return;
+                const avatarEl = document.getElementById("lobby-user-avatar");
+                const nameEl = document.getElementById("lobby-user-name");
+                const badgeEl = document.getElementById("lobby-user-badge");
+                const ownerBtn = document.getElementById("btn-open-owner-panel");
+                const broadcastBox = document.getElementById("lobby-broadcast-box");
+
+                avatarEl.src = currentUser.avatar || DEFAULT_GUEST_AVATAR;
+                nameEl.textContent = currentUser.username;
+                nameEl.className = `text-sm truncate ${currentUser.glowClass || "guest-name"}`;
+
+                const roleMeta = ROLE_META[currentUser.role] || ROLE_META.guest;
+                badgeEl.textContent = roleMeta.label;
+                badgeEl.className = `text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 ${roleMeta.badge}`;
+
+                if (currentUser.role === "owner") {
+                    ownerBtn.classList.remove("hidden");
+                } else {
+                    ownerBtn.classList.add("hidden");
+                }
+
+                if (state.globalBroadcast) {
+                    document.getElementById("lobby-broadcast-text").textContent = state.globalBroadcast;
+                    broadcastBox.classList.remove("hidden");
+                } else {
+                    broadcastBox.classList.add("hidden");
+                }
+            }
+
+            function renderCountries() {
+                activeCountry = null;
+                document.getElementById("btn-back-countries").classList.add("hidden");
+                document.getElementById("lobby-section-title").innerHTML = `<i class="fa-solid fa-earth-asia text-amber-400"></i> اختر الدولة للدردشة`;
+                document.getElementById("rooms-container").classList.add("hidden");
+
+                const listEl = document.getElementById("countries-container");
+                listEl.classList.remove("hidden");
+                listEl.innerHTML = "";
+
+                state.countries.forEach(country => {
+                    const roomCount = state.rooms.filter(r => r.countryId === country.id).length;
+                    const onlineEstimate = country.isOpen ? 12 + ((country.name.length * 7) % 35) : 0;
+
+                    const row = document.createElement("div");
+                    row.dataset.countryId = country.id;
+                    row.className = `p-4 rounded-2xl border transition flex items-center justify-between ${
+                        country.isOpen
+                            ? "bg-cardbg hover:bg-cardhover border-slate-800 cursor-pointer"
+                            : "bg-slate-900/40 border-slate-800/40 opacity-60 cursor-not-allowed"
+                    }`;
+
+                    row.innerHTML = `
+                        <div class="flex items-center gap-3.5">
+                            <span class="text-3xl">${sanitizeText(country.flag)}</span>
+                            <div>
+                                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                                    ${sanitizeText(country.name)}
+                                    ${!country.isOpen ? '<span class="text-[10px] px-2 py-0.5 rounded bg-red-500/20 text-red-400">مغلقة</span>' : ""}
+                                </h3>
+                                <p class="text-xs text-slate-400">${roomCount} غرف دردشة</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            ${country.isOpen ? `<span class="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-xl">${onlineEstimate} متصل</span>` : ""}
+                            <i class="fa-solid fa-chevron-left text-slate-500 text-xs"></i>
+                        </div>
+                    `;
+                    listEl.appendChild(row);
+                });
+            }
+
+            function renderRoomsForCountry(country) {
+                activeCountry = country;
+                document.getElementById("btn-back-countries").classList.remove("hidden");
+                document.getElementById("lobby-section-title").innerHTML = `${sanitizeText(country.flag)} غرف ${sanitizeText(country.name)}`;
+                document.getElementById("countries-container").classList.add("hidden");
+
+                const roomsEl = document.getElementById("rooms-container");
+                roomsEl.classList.remove("hidden");
+                roomsEl.innerHTML = "";
+
+                const countryRooms = state.rooms.filter(r => r.countryId === country.id);
+                if (countryRooms.length === 0) {
+                    roomsEl.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">لا توجد غرف في هذه الدولة حالياً.</p>`;
+                    return;
+                }
+
+                countryRooms.forEach(room => {
+                    const isLocked = Boolean(room.password && room.password.trim() !== "");
+                    const themeMeta = ROOM_THEMES[room.themeClass] || ROOM_THEMES["room-theme-slate"];
+                    const roomOnline = 6 + ((room.name.length * 5) % 22);
+
+                    const card = document.createElement("div");
+                    card.dataset.roomId = room.id;
+                    card.className = "p-4 rounded-2xl bg-cardbg hover:bg-cardhover border border-slate-800 cursor-pointer transition flex items-center justify-between";
+                    card.innerHTML = `
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="w-2.5 h-2.5 rounded-full ${themeMeta.dot} shrink-0"></span>
+                                <h4 class="text-sm font-extrabold text-white truncate">${sanitizeText(room.name)}</h4>
+                                ${isLocked ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold"><i class="fa-solid fa-lock ml-1"></i>مقفلة</span>' : ""}
+                            </div>
+                            <p class="text-xs text-purple-400 truncate">
+                                <i class="fa-solid fa-crown text-[10px] ml-1"></i> الماستر: <span class="font-bold">${sanitizeText(room.masterName)}</span>
+                                <span class="text-slate-500 mr-1">• لون: ${themeMeta.label}</span>
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span class="text-xs font-bold text-slate-300 bg-darkbg px-2.5 py-1 rounded-xl border border-slate-800">
+                                <i class="fa-solid fa-user text-amber-400 ml-1 text-[10px]"></i>${roomOnline}
+                            </span>
+                            <i class="fa-solid fa-arrow-left text-amber-400"></i>
+                        </div>
+                    `;
+                    roomsEl.appendChild(card);
+                });
+            }
+
+            function tryJoinRoom(room) {
+                if (!room || !currentUser) return;
+                if (currentUser.role !== "owner" && Array.isArray(room.bannedUserIds) && room.bannedUserIds.includes(currentUser.id)) {
+                    showToast("🚫 أنت محظور من دخول هذه الغرفة!", "error");
+                    return;
+                }
+                if (currentUser.role !== "owner" && room.password && room.password.trim() !== "") {
+                    pendingRoom = room;
+                    document.getElementById("unlock-room-code-input").value = "";
+                    document.getElementById("modal-room-unlock").classList.remove("hidden");
+                    document.getElementById("unlock-room-code-input").focus();
+                    return;
+                }
+                enterRoom(room);
+            }
+
+            // Room Scope & Authority Helpers
+            function isAssignedMasterOfRoom(user, room) {
+                if (!user || !room) return false;
+                if (user.role !== "master") return false;
+                const sameName = String(user.username || "").toLowerCase() === String(room.masterName || "").toLowerCase();
+                if (!sameName) return false;
+                if (user.assignedRoomId) {
+                    return user.assignedRoomId === room.id;
+                }
+                return true;
+            }
+
+            function getEffectiveRoomRole(user, room) {
+                if (!user) return "guest";
+                if (user.role === "owner") return "owner";
+                if (isAssignedMasterOfRoom(user, room)) return "master";
+                // If user has granted 'master' role for a DIFFERENT room, inside this room they are VIP (not master of this room)
+                if (user.role === "master") return "vip";
+                return user.role || "guest";
+            }
+
+            function applyRoomColorTheme(room) {
+                const chatScreen = document.getElementById("screen-chat");
+                const allThemes = Object.keys(ROOM_THEMES);
+                chatScreen.classList.remove(...allThemes);
+                const chosen = (room && ROOM_THEMES[room.themeClass]) ? room.themeClass : "room-theme-slate";
+                chatScreen.classList.add(chosen);
+
+                if (room) {
+                    const themeLabel = ROOM_THEMES[chosen].label;
+                    document.getElementById("chat-room-meta").textContent = `الماستر: ${room.masterName} • لون الغرفة: ${themeLabel}`;
+                }
+            }
+
+            // Chat Room Engine
+            function enterRoom(room) {
+                activeRoom = room;
+                showScreen("screen-chat");
+                applyRoomColorTheme(room);
+
+                document.getElementById("chat-room-flag").textContent = activeCountry ? activeCountry.flag : "🌍";
+                document.getElementById("chat-room-title").textContent = room.name;
+
+                // Show "إدارة الغرفة" button ONLY for App Owner or Assigned Master of THIS room
+                const canManageThisRoom = (currentUser.role === "owner") || isAssignedMasterOfRoom(currentUser, room);
+                const roomCtrlBtn = document.getElementById("btn-open-room-controls");
+                if (canManageThisRoom) {
+                    roomCtrlBtn.classList.remove("hidden");
+                    roomCtrlBtn.classList.add("flex");
+                } else {
+                    roomCtrlBtn.classList.add("hidden");
+                    roomCtrlBtn.classList.remove("flex");
+                }
+
+                // Show global broadcast inside room if active
+                const chatBroadcast = document.getElementById("chat-broadcast-box");
+                if (state.globalBroadcast) {
+                    document.getElementById("chat-broadcast-text").textContent = state.globalBroadcast;
+                    chatBroadcast.classList.remove("hidden");
+                } else {
+                    chatBroadcast.classList.add("hidden");
+                }
+
+                // Build realistic sample participants in the room
+                const sampleGuests = [
+                    {
+                        id: "sample_guest_1",
+                        username: "زائر_104",
+                        pin: "",
+                        role: "guest",
+                        glowClass: "guest-name",
+                        avatar: DEFAULT_GUEST_AVATAR,
+                        bio: "زائر متابع للدردشة 👋",
+                        ip: "185.94.210.77",
+                        isMuted: false
+                    },
+                    {
+                        id: "sample_guest_2",
+                        username: "نور_الهدى",
+                        pin: "",
+                        role: "guest",
+                        glowClass: "guest-name",
+                        avatar: DEFAULT_GUEST_AVATAR,
+                        bio: "أهلاً بالجميع 🌟",
+                        ip: "185.94.210.88",
+                        isMuted: false
+                    }
+                ];
+
+                roomParticipants = [
+                    ...state.grantedAccounts.map(acc => ({ ...acc, isMuted: false })),
+                    ...sampleGuests
+                ];
+
+                const effectiveRole = getEffectiveRoomRole(currentUser, room);
+                let effectiveGlow = currentUser.glowClass || "guest-name";
+                if (currentUser.role !== "owner" && effectiveGlow === "glow-orange-royal") {
+                    const verified = state.grantedAccounts.find(a => a.id === currentUser.id && a.glowClass === "glow-orange-royal");
+                    if (!verified) effectiveGlow = "glow-gold";
+                }
+                if (effectiveRole === "master" && effectiveGlow === "guest-name") {
+                    effectiveGlow = "glow-purple";
+                }
+
+                const meEntry = {
+                    ...currentUser,
+                    role: effectiveRole,
+                    glowClass: effectiveGlow,
+                    isMuted: false
+                };
+
+                const idx = roomParticipants.findIndex(p => p.id === meEntry.id);
+                if (idx >= 0) roomParticipants[idx] = meEntry;
+                else roomParticipants.push(meEntry);
+
+                syncMutedComposer();
+                renderRoomParticipants();
+
+                const feed = document.getElementById("chat-feed");
+                feed.innerHTML = "";
+                addSystemFeedMessage(`مرحباً بكم في <strong>${sanitizeText(room.name)}</strong> • بإدارة <strong>${sanitizeText(room.masterName)}</strong>`);
+                if (room.welcomeNote) {
+                    addSystemFeedMessage(`📌 ${sanitizeText(room.welcomeNote)}`);
+                }
+                addSystemFeedMessage(`✨ دخل <span class="${meEntry.glowClass}">${sanitizeText(meEntry.username)}</span> إلى الغرفة`);
+
+                // Realistic sample Arabic messages so room feels alive immediately
+                const masterMember = roomParticipants.find(p => p.username === room.masterName && p.role === "master") || roomParticipants[0];
+                const vipMember = roomParticipants.find(p => p.role === "vip");
+                setTimeout(() => {
+                    if (!activeRoom || activeRoom.id !== room.id) return;
+                    if (masterMember) addChatFeedMessage(masterMember, "يا هلا ومية مرحبا بالجميع منورين الغرفة 🌹✨");
+                }, 350);
+                setTimeout(() => {
+                    if (!activeRoom || activeRoom.id !== room.id) return;
+                    if (vipMember) addChatFeedMessage(vipMember, "مساء النور والسرور على أحلى متواجدين في لقانا 💎");
+                }, 800);
+
+                startAmbientMessages();
+            }
+
+            function exitRoom() {
+                clearInterval(ambientTimer);
+                activeRoom = null;
+                setUsersDrawerOpen(false);
+                showScreen("screen-lobby");
+                if (activeCountry) renderRoomsForCountry(activeCountry);
+            }
+
+            function startAmbientMessages() {
+                clearInterval(ambientTimer);
+                const lines = [
+                    "منورين الدردشة اليوم يا شباب وبنات 🌟",
+                    "أجواء لقانا دايماً مميزة ومرتبة 👏",
+                    "تحياتي لكل المتواجدين من كل الدول العربية 🌹",
+                    "مساء الخير والبركة على الجميع ✨"
+                ];
+                ambientTimer = setInterval(() => {
+                    if (!activeRoom || !currentUser) return;
+                    const candidates = roomParticipants.filter(p => p.id !== currentUser.id && !p.isMuted);
+                    if (candidates.length === 0) return;
+                    const speaker = candidates[Math.floor(Math.random() * candidates.length)];
+                    const line = lines[Math.floor(Math.random() * lines.length)];
+                    addChatFeedMessage(speaker, line);
+                }, 11000);
+            }
+
+            function addSystemFeedMessage(htmlStr) {
+                const feed = document.getElementById("chat-feed");
+                if (!feed) return;
+                const div = document.createElement("div");
+                div.className = "text-center my-1.5 fade-up";
+                div.innerHTML = `<span class="inline-block px-3.5 py-1 rounded-full bg-slate-800/85 border border-slate-700/80 text-[11px] text-slate-300">${htmlStr}</span>`;
+                feed.appendChild(div);
+                feed.scrollTop = feed.scrollHeight;
+            }
+
+            function addChatFeedMessage(sender, text) {
+                const feed = document.getElementById("chat-feed");
+                if (!feed || !sender) return;
+
+                const roleMeta = ROLE_META[sender.role] || ROLE_META.guest;
+                const isOwner = sender.role === "owner";
+
+                const row = document.createElement("div");
+                row.className = `flex items-start gap-2.5 fade-up ${isOwner ? "bg-orange-500/10 p-2 rounded-2xl border border-orange-500/30" : ""}`;
+
+                const avatar = document.createElement("img");
+                avatar.src = sender.avatar || DEFAULT_GUEST_AVATAR;
+                avatar.alt = "Avatar";
+                avatar.dataset.profileUserId = sender.id;
+                avatar.className = `w-9 h-9 rounded-full object-cover cursor-pointer shrink-0 border ${isOwner ? "border-orange-400" : "border-slate-700"} bg-slate-800 mt-0.5`;
+
+                const body = document.createElement("div");
+                body.className = "flex-1 min-w-0";
+
+                const topRow = document.createElement("div");
+                topRow.className = "flex items-center gap-1.5 flex-wrap mb-1";
+
+                const nameEl = document.createElement("span");
+                nameEl.dataset.profileUserId = sender.id;
+                nameEl.className = `text-xs cursor-pointer hover:underline ${sender.glowClass || "guest-name"}`;
+                nameEl.innerHTML = `${isOwner ? '<i class="fa-solid fa-crown text-orange-400 ml-1"></i>' : ""}${sanitizeText(sender.username)}`;
+
+                const badgeEl = document.createElement("span");
+                badgeEl.className = `text-[9px] px-1.5 py-0.2 rounded font-bold ${roleMeta.badge}`;
+                badgeEl.textContent = roleMeta.label;
+
+                topRow.appendChild(nameEl);
+                topRow.appendChild(badgeEl);
+
+                const msgBubble = document.createElement("div");
+                msgBubble.className = `inline-block px-3.5 py-2 rounded-2xl rounded-tr-xs text-xs sm:text-sm leading-relaxed break-words ${
+                    isOwner
+                        ? "bg-gradient-to-r from-orange-500/20 to-amber-500/15 border border-orange-500/35 text-orange-50 font-semibold"
+                        : "bg-cardbg/95 border border-slate-800 text-slate-100"
+                }`;
+                msgBubble.textContent = text;
+
+                body.appendChild(topRow);
+                body.appendChild(msgBubble);
+
+                row.appendChild(avatar);
+                row.appendChild(body);
+                feed.appendChild(row);
+                feed.scrollTop = feed.scrollHeight;
+            }
+
+            function handleSendMessage() {
+                if (!activeRoom || !currentUser) return;
+                const me = roomParticipants.find(p => p.id === currentUser.id) || currentUser;
+                if (me.isMuted) {
+                    showToast("🔇 أنت مكتوم حالياً ولا يمكنك إرسال رسائل.", "error");
+                    return;
+                }
+                const input = document.getElementById("chat-message-input");
+                const txt = (input.value || "").trim();
+                if (!txt) return;
+                addChatFeedMessage(me, txt);
+                input.value = "";
+            }
+
+            function syncMutedComposer() {
+                if (!currentUser) return;
+                const me = roomParticipants.find(p => p.id === currentUser.id) || currentUser;
+                const notice = document.getElementById("chat-muted-notice");
+                const input = document.getElementById("chat-message-input");
+                if (me.isMuted) {
+                    notice.classList.remove("hidden");
+                    input.disabled = true;
+                    input.placeholder = "تم كتمك من الكتابة...";
+                } else {
+                    notice.classList.add("hidden");
+                    input.disabled = false;
+                    input.placeholder = "اكتب رسالتك هنا...";
+                }
+            }
+
+            // Online Users Drawer
+            function setUsersDrawerOpen(open) {
+                const drawer = document.getElementById("users-drawer");
+                const backdrop = document.getElementById("users-drawer-backdrop");
+                if (open) {
+                    renderRoomParticipants();
+                    drawer.classList.remove("hidden");
+                    backdrop.classList.remove("hidden");
+                } else {
+                    drawer.classList.add("hidden");
+                    backdrop.classList.add("hidden");
+                }
+            }
+
+            function renderRoomParticipants() {
+                const sorted = [...roomParticipants].sort((a, b) => (ROLE_RANK[b.role] || 0) - (ROLE_RANK[a.role] || 0));
+                document.getElementById("chat-users-count").textContent = sorted.length;
+
+                const listEl = document.getElementById("users-drawer-list");
+                listEl.innerHTML = "";
+
+                sorted.forEach(person => {
+                    const roleMeta = ROLE_META[person.role] || ROLE_META.guest;
+                    const item = document.createElement("div");
+                    item.dataset.profileUserId = person.id;
+                    item.className = "p-2.5 rounded-2xl bg-darkbg/85 hover:bg-slate-800/85 border border-slate-800 cursor-pointer transition flex items-center justify-between";
+                    item.innerHTML = `
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <img src="${person.avatar || DEFAULT_GUEST_AVATAR}" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-slate-700 shrink-0">
+                            <div class="truncate">
+                                <div class="text-xs truncate ${person.glowClass || "guest-name"}">
+                                    ${person.role === "owner" ? '<i class="fa-solid fa-crown text-orange-400 ml-1"></i>' : ""}${sanitizeText(person.username)}
+                                </div>
+                                <span class="inline-block text-[9px] px-1.5 py-0.2 rounded font-bold mt-0.5 ${roleMeta.badge}">
+                                    ${roleMeta.label}
+                                </span>
+                            </div>
+                        </div>
+                        ${person.isMuted ? '<i class="fa-solid fa-microphone-slash text-red-400 text-xs"></i>' : '<i class="fa-solid fa-chevron-left text-slate-600 text-[10px]"></i>'}
+                    `;
+                    listEl.appendChild(item);
+                });
+            }
+
+            // Profile & Moderation Modal
+            function openProfileModal(userId) {
+                if (!currentUser) return;
+                let target = null;
+                if (currentUser.id === userId) {
+                    target = (activeRoom && roomParticipants.find(p => p.id === userId)) || currentUser;
+                } else {
+                    target = roomParticipants.find(p => p.id === userId) || state.grantedAccounts.find(a => a.id === userId);
+                }
+                if (!target) return;
+
+                inspectedUserId = target.id;
+                draftSelfGlow = target.glowClass || "glow-gold";
+                draftAvatarData = "";
+
+                const roleMeta = ROLE_META[target.role] || ROLE_META.guest;
+                const badgeEl = document.getElementById("profile-role-badge");
+                badgeEl.textContent = roleMeta.label;
+                badgeEl.className = `px-3 py-1 rounded-full text-xs font-extrabold ${roleMeta.badge}`;
+
+                const avatarEl = document.getElementById("profile-avatar");
+                avatarEl.src = target.avatar || DEFAULT_GUEST_AVATAR;
+
+                const crownEl = document.getElementById("profile-owner-crown");
+                crownEl.classList.toggle("hidden", target.role !== "owner");
+
+                const nameEl = document.getElementById("profile-name");
+                nameEl.textContent = target.username;
+                nameEl.className = `text-xl font-black mb-1 ${target.glowClass || "guest-name"}`;
+
+                document.getElementById("profile-bio").textContent = target.bio || "لا توجد سيرة ذاتية.";
+
+                // Show IP only to App Owner when viewing other users
+                const ipBox = document.getElementById("profile-ip-badge");
+                if (currentUser.role === "owner" && target.id !== currentUser.id) {
+                    document.getElementById("profile-ip-value").textContent = target.ip || "185.94.210.99";
+                    ipBox.classList.remove("hidden");
+                } else {
+                    ipBox.classList.add("hidden");
+                }
+
+                // Self Profile Editor (Only for non-guest users viewing their own profile)
+                const selfBox = document.getElementById("profile-self-editor");
+                const isSelf = target.id === currentUser.id;
+                if (isSelf && currentUser.role !== "guest") {
+                    selfBox.classList.remove("hidden");
+                    document.getElementById("self-bio-input").value = target.bio || "";
+                    document.getElementById("self-avatar-url").value = "";
+                    document.getElementById("self-avatar-file").value = "";
+                    const glowPickerWrap = document.getElementById("self-glow-picker-wrap");
+                    if (currentUser.role === "owner") {
+                        glowPickerWrap.classList.add("hidden");
+                    } else {
+                        glowPickerWrap.classList.remove("hidden");
+                    }
+                } else {
+                    selfBox.classList.add("hidden");
+                }
+
+                // Moderation Controls (Strict hierarchy & room scope)
+                const modSection = document.getElementById("profile-mod-section");
+                const rankBox = document.getElementById("profile-rank-box");
+                const ipBanBtn = document.getElementById("btn-mod-ipban");
+
+                const myRoomRole = activeRoom ? getEffectiveRoomRole(currentUser, activeRoom) : currentUser.role;
+                const myRank = ROLE_RANK[myRoomRole] || 0;
+                const targetRank = ROLE_RANK[target.role] || 0;
+
+                const canModerateTarget = !isSelf && activeRoom && (myRank > targetRank) && (myRank >= ROLE_RANK.mod);
+
+                if (canModerateTarget) {
+                    modSection.classList.remove("hidden");
+
+                    const canAssignRanksHere = (currentUser.role === "owner") || isAssignedMasterOfRoom(currentUser, activeRoom);
+                    if (canAssignRanksHere) {
+                        rankBox.classList.remove("hidden");
+
+                        const roleSelect = document.getElementById("mod-role-select");
+                        roleSelect.innerHTML = "";
+                        if (currentUser.role === "owner") {
+                            roleSelect.innerHTML = `
+                                <option value="master">ماستر الغرفة</option>
+                                <option value="mod">مشرف غرفة</option>
+                                <option value="vip">عضو ملكي VIP</option>
+                                <option value="guest">زائر</option>
+                            `;
+                        } else {
+                            // Room Master can assign mod / vip / guest inside their room
+                            roleSelect.innerHTML = `
+                                <option value="mod">مشرف غرفة</option>
+                                <option value="vip">عضو ملكي VIP</option>
+                                <option value="guest">زائر</option>
+                            `;
+                        }
+                        const allowedValues = Array.from(roleSelect.options).map(o => o.value);
+                        roleSelect.value = allowedValues.includes(target.role) ? target.role : "vip";
+
+                        // Exclusive Glowing Orange option ONLY for App Owner
+                        const orangeOpt = document.getElementById("mod-option-orange-glow");
+                        if (currentUser.role === "owner") {
+                            orangeOpt.classList.remove("hidden");
+                        } else {
+                            orangeOpt.classList.add("hidden");
+                        }
+
+                        const glowSelect = document.getElementById("mod-glow-select");
+                        if (target.glowClass === "glow-orange-royal" && currentUser.role !== "owner") {
+                            glowSelect.value = "glow-gold";
+                        } else {
+                            glowSelect.value = target.glowClass || "glow-gold";
+                        }
+
+                        document.getElementById("mod-pin-input").value = target.pin || "";
+                    } else {
+                        rankBox.classList.add("hidden");
+                    }
+
+                    // Permanent IP Ban button ONLY for App Owner
+                    if (currentUser.role === "owner") {
+                        ipBanBtn.classList.remove("hidden");
+                    } else {
+                        ipBanBtn.classList.add("hidden");
+                    }
+                } else {
+                    modSection.classList.add("hidden");
+                }
+
+                document.getElementById("modal-profile").classList.remove("hidden");
+            }
+
+            function closeProfileModal() {
+                inspectedUserId = null;
+                document.getElementById("modal-profile").classList.add("hidden");
+            }
+
+            function saveSelfProfile() {
+                if (!currentUser || currentUser.role === "guest") return;
+                const bioVal = (document.getElementById("self-bio-input").value || "").trim();
+                const avatarUrlVal = (document.getElementById("self-avatar-url").value || "").trim();
+
+                if (bioVal) currentUser.bio = bioVal;
+                if (draftAvatarData) {
+                    currentUser.avatar = draftAvatarData;
+                } else if (avatarUrlVal) {
+                    currentUser.avatar = avatarUrlVal;
+                }
+                if (currentUser.role !== "owner") {
+                    currentUser.glowClass = draftSelfGlow;
+                } else {
+                    currentUser.glowClass = "glow-orange-royal";
+                }
+
+                const gIdx = state.grantedAccounts.findIndex(a => a.id === currentUser.id);
+                if (gIdx >= 0) {
+                    state.grantedAccounts[gIdx] = {
+                        ...state.grantedAccounts[gIdx],
+                        bio: currentUser.bio,
+                        avatar: currentUser.avatar,
+                        glowClass: currentUser.glowClass
+                    };
+                }
+
+                const pIdx = roomParticipants.findIndex(p => p.id === currentUser.id);
+                if (pIdx >= 0) {
+                    roomParticipants[pIdx] = {
+                        ...roomParticipants[pIdx],
+                        bio: currentUser.bio,
+                        avatar: currentUser.avatar,
+                        glowClass: currentUser.glowClass
+                    };
+                }
+
+                refreshLobbyHeader();
+                if (activeRoom) renderRoomParticipants();
+                closeProfileModal();
+                showToast("✅ تم حفظ تعديلات ملفك الشخصي", "success");
+            }
+
+            function grantRankToTarget() {
+                if (!inspectedUserId || !activeRoom || !currentUser) return;
+                const canAssign = (currentUser.role === "owner") || isAssignedMasterOfRoom(currentUser, activeRoom);
+                if (!canAssign) {
+                    showToast("⛔ لا تملك صلاحية منح الرتب هنا.", "error");
+                    return;
+                }
+
+                const target = roomParticipants.find(p => p.id === inspectedUserId);
+                if (!target) return;
+
+                let chosenRole = document.getElementById("mod-role-select").value;
+                if (currentUser.role !== "owner" && chosenRole === "master") {
+                    chosenRole = "mod";
+                }
+
+                let chosenGlow = document.getElementById("mod-glow-select").value;
+                if (chosenGlow === "glow-orange-royal" && currentUser.role !== "owner") {
+                    showToast("⛔ اللون البرتقالي المتوهج يقتصر منحه على مالك التطبيق فقط!", "error");
+                    chosenGlow = "glow-gold";
+                }
+
+                const chosenPin = normalizePin(document.getElementById("mod-pin-input").value || "");
+                if (chosenRole !== "guest" && !chosenPin) {
+                    showToast("⚠️ يرجى إدخال رمز سري ممنوح عند منح رتبة أو عضوية!", "error");
+                    return;
+                }
+
+                target.role = chosenRole;
+                target.glowClass = chosenGlow;
+                if (chosenPin) target.pin = chosenPin;
+                if (target.avatar === DEFAULT_GUEST_AVATAR) {
+                    target.avatar = DEFAULT_MEMBER_AVATAR;
+                }
+
+                if (chosenRole === "master" && currentUser.role === "owner") {
+                    activeRoom.masterName = target.username;
+                    applyRoomColorTheme(activeRoom);
+                }
+
+                if (chosenPin) {
+                    const existingAcc = state.grantedAccounts.find(a => a.username.toLowerCase() === target.username.toLowerCase());
+                    if (existingAcc) {
+                        existingAcc.role = chosenRole;
+                        existingAcc.glowClass = chosenGlow;
+                        existingAcc.pin = chosenPin;
+                        if (chosenRole === "master") existingAcc.assignedRoomId = activeRoom.id;
+                    } else {
+                        state.grantedAccounts.push({
+                            id: target.id,
+                            username: target.username,
+                            pin: chosenPin,
+                            role: chosenRole,
+                            assignedRoomId: chosenRole === "master" ? activeRoom.id : undefined,
+                            glowClass: chosenGlow,
+                            avatar: target.avatar,
+                            bio: target.bio || "عضوية ممنوحة برمز سري ✨",
+                            ip: target.ip || "185.94.210.120"
+                        });
+                    }
+                }
+
+                renderRoomParticipants();
+                addSystemFeedMessage(`🎖️ منح <strong>${sanitizeText(currentUser.username)}</strong> رتبة <strong>${ROLE_META[chosenRole].label}</strong> للعضو <span class="${target.glowClass}">${sanitizeText(target.username)}</span>`);
+                closeProfileModal();
+                showToast(`✅ تم منح الرتبة والرمز لـ ${target.username}`, "success");
+            }
+
+            // Room Controls Modal (Master of current room or App Owner)
+            function openRoomControlsModal() {
+                if (!activeRoom || !currentUser) return;
+                const canManage = (currentUser.role === "owner") || isAssignedMasterOfRoom(currentUser, activeRoom);
+                if (!canManage) {
+                    showToast("⛔ إدارة هذه الغرفة متاحة لماستر الغرفة ومالك التطبيق فقط.", "error");
+                    return;
+                }
+
+                populateThemeSelects();
+                document.getElementById("rc-room-name").textContent = activeRoom.name;
+                document.getElementById("rc-theme-select").value = activeRoom.themeClass || "room-theme-slate";
+                document.getElementById("rc-welcome-input").value = activeRoom.welcomeNote || "";
+                document.getElementById("rc-pass-input").value = activeRoom.password || "";
+                document.getElementById("modal-room-controls").classList.remove("hidden");
+            }
+
+            function saveRoomControls() {
+                if (!activeRoom || !currentUser) return;
+                const canManage = (currentUser.role === "owner") || isAssignedMasterOfRoom(currentUser, activeRoom);
+                if (!canManage) return;
+
+                const newTheme = document.getElementById("rc-theme-select").value;
+                const newWelcome = (document.getElementById("rc-welcome-input").value || "").trim();
+                const newPass = normalizePin(document.getElementById("rc-pass-input").value || "");
+
+                activeRoom.themeClass = newTheme;
+                activeRoom.welcomeNote = newWelcome;
+                activeRoom.password = newPass;
+
+                applyRoomColorTheme(activeRoom);
+                document.getElementById("modal-room-controls").classList.add("hidden");
+
+                const themeLabel = ROOM_THEMES[newTheme] ? ROOM_THEMES[newTheme].label : newTheme;
+                addSystemFeedMessage(`🎨 تم تغيير لون الغرفة إلى <strong>${sanitizeText(themeLabel)}</strong> ${newPass ? "(مقفلة برمز 🔒)" : "(مفتوحة 🔓)"}`);
+                if (newWelcome) {
+                    addSystemFeedMessage(`📌 ${sanitizeText(newWelcome)}`);
+                }
+                showToast("✅ تم تحديث لون وإعدادات الغرفة بنجاح", "success");
+            }
+
+            // App Owner Panel
+            function openOwnerPanel() {
+                if (!currentUser || currentUser.role !== "owner") {
+                    showToast("⛔ هذه اللوحة مخصصة لمالك التطبيق فقط.", "error");
+                    return;
+                }
+                populateThemeSelects();
+                document.getElementById("owner-marquee-input").value = state.marqueeText;
+                document.getElementById("owner-marquee-style").value = state.marqueeStyle;
+                document.getElementById("owner-broadcast-input").value = "";
+
+                renderOwnerCountriesAndRooms();
+                renderOwnerGrantedAccounts();
+                renderOwnerBannedIps();
+
+                selectOwnerTab("marquee");
+                document.getElementById("modal-owner-panel").classList.remove("hidden");
+            }
+
+            function selectOwnerTab(tabName) {
+                document.querySelectorAll(".owner-tab-panel").forEach(panel => {
+                    panel.classList.toggle("hidden", panel.id !== `owner-panel-${tabName}`);
+                });
+                document.querySelectorAll(".owner-tab-btn").forEach(btn => {
+                    const isActive = btn.dataset.ownerTab === tabName;
+                    btn.className = isActive
+                        ? "owner-tab-btn flex-1 py-2.5 px-2 text-amber-400 border-b-2 border-amber-400 cursor-pointer whitespace-nowrap"
+                        : "owner-tab-btn flex-1 py-2.5 px-2 text-slate-400 cursor-pointer whitespace-nowrap";
+                });
+            }
+
+            function renderOwnerCountriesAndRooms() {
+                const cList = document.getElementById("owner-countries-list");
+                const cSelect = document.getElementById("owner-room-country-select");
+                const delSelect = document.getElementById("owner-delete-room-select");
+
+                cList.innerHTML = "";
+                cSelect.innerHTML = "";
+                delSelect.innerHTML = "";
+
+                state.countries.forEach(c => {
+                    const item = document.createElement("div");
+                    item.className = "p-2.5 rounded-xl bg-darkbg border border-slate-800 flex items-center justify-between text-xs";
+
+                    const label = document.createElement("span");
+                    label.className = "font-bold text-white";
+                    label.textContent = `${c.flag} ${c.name}`;
+
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.dataset.toggleCountryId = c.id;
+                    btn.className = c.isOpen
+                        ? "px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold cursor-pointer"
+                        : "px-2.5 py-1 rounded-lg bg-red-500/20 text-red-300 border border-red-500/40 font-bold cursor-pointer";
+                    btn.textContent = c.isOpen ? "مفتوحة (إغلاق)" : "مغلقة (فتح)";
+
+                    item.appendChild(label);
+                    item.appendChild(btn);
+                    cList.appendChild(item);
+
+                    const opt = document.createElement("option");
+                    opt.value = c.id;
+                    opt.textContent = `${c.flag} ${c.name}`;
+                    cSelect.appendChild(opt);
+                });
+
+                state.rooms.forEach(r => {
+                    const opt = document.createElement("option");
+                    opt.value = r.id;
+                    opt.textContent = `${r.name} (${r.masterName})`;
+                    delSelect.appendChild(opt);
+                });
+            }
+
+            function renderOwnerGrantedAccounts() {
+                const list = document.getElementById("owner-granted-list");
+                list.innerHTML = "";
+                state.grantedAccounts.forEach(acc => {
+                    const row = document.createElement("div");
+                    row.className = "p-2.5 rounded-xl bg-darkbg border border-slate-800 flex items-center justify-between";
+                    row.innerHTML = `
+                        <div class="truncate">
+                            <span class="${acc.glowClass || "glow-gold"}">${sanitizeText(acc.username)}</span>
+                            <span class="text-[10px] text-slate-400 mr-1">(${ROLE_META[acc.role]?.label || acc.role})</span>
+                        </div>
+                        <span class="font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded shrink-0">رمز: ${sanitizeText(acc.pin)}</span>
+                    `;
+                    list.appendChild(row);
+                });
+            }
+
+            function renderOwnerBannedIps() {
+                const list = document.getElementById("owner-ip-list");
+                list.innerHTML = "";
+                if (state.bannedIps.length === 0) {
+                    list.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">لا توجد عناوين IP محظورة حالياً.</p>`;
+                    return;
+                }
+                state.bannedIps.forEach(ip => {
+                    const row = document.createElement("div");
+                    row.className = "p-2.5 rounded-xl bg-darkbg border border-red-500/30 flex items-center justify-between text-xs";
+
+                    const ipSpan = document.createElement("span");
+                    ipSpan.className = "font-mono text-red-300";
+                    ipSpan.textContent = ip;
+
+                    const unbanBtn = document.createElement("button");
+                    unbanBtn.type = "button";
+                    unbanBtn.dataset.unbanIp = ip;
+                    unbanBtn.className = "px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-emerald-600 text-slate-200 hover:text-white font-bold transition cursor-pointer";
+                    unbanBtn.textContent = "فك الحظر";
+
+                    row.appendChild(ipSpan);
+                    row.appendChild(unbanBtn);
+                    list.appendChild(row);
+                });
+            }
+
+            // Central Event Binding inside DOMContentLoaded
+            document.addEventListener("DOMContentLoaded", function () {
+                try {
+                    populateThemeSelects();
+                    syncMarquee();
+                    if (isDeviceBanned()) return;
+
+                    // Login form submit
+                    document.getElementById("login-form").addEventListener("submit", function (e) {
+                        e.preventDefault();
+                        handleLoginSubmit();
+                    });
+
+                    // Quick demo buttons
+                    document.getElementById("btn-quick-guest").addEventListener("click", function () {
+                        document.getElementById("login-name").value = "زائر_" + Math.floor(Math.random() * 900 + 100);
+                        document.getElementById("login-pin").value = "";
+                        handleLoginSubmit();
+                    });
+
+                    document.getElementById("btn-quick-vip").addEventListener("click", function () {
+                        document.getElementById("login-name").value = "أمير الليل";
+                        document.getElementById("login-pin").value = "2222";
+                        handleLoginSubmit();
+                    });
+
+                    document.getElementById("btn-quick-master").addEventListener("click", function () {
+                        document.getElementById("login-name").value = "ماستر بغداد";
+                        document.getElementById("login-pin").value = "1111";
+                        handleLoginSubmit();
+                    });
+
+                    // IP ban simulation reset
+                    document.getElementById("btn-simulate-new-ip").addEventListener("click", function () {
+                        state.deviceIp = "185.94.210." + Math.floor(Math.random() * 200 + 50);
+                        showScreen("screen-welcome");
+                        showToast("تم تغيير IP الجهاز للتجربة", "info");
+                    });
+
+                    // Lobby actions
+                    document.getElementById("lobby-user-profile-btn").addEventListener("click", function () {
+                        if (currentUser) openProfileModal(currentUser.id);
+                    });
+
+                    document.getElementById("btn-open-owner-panel").addEventListener("click", openOwnerPanel);
+
+                    document.getElementById("btn-logout").addEventListener("click", function () {
+                        clearInterval(ambientTimer);
+                        currentUser = null;
+                        activeCountry = null;
+                        activeRoom = null;
+                        showScreen("screen-welcome");
+                        showToast("تم تسجيل الخروج", "info");
+                    });
+
+                    document.getElementById("btn-back-countries").addEventListener("click", renderCountries);
+
+                    // Delegated clicks for Country & Room cards
+                    document.getElementById("countries-container").addEventListener("click", function (e) {
+                        const card = e.target.closest("[data-country-id]");
+                        if (!card || !currentUser) return;
+                        const country = state.countries.find(c => c.id === card.dataset.countryId);
+                        if (!country) return;
+                        if (!country.isOpen && currentUser.role !== "owner") {
+                            showToast("هذه الدولة مغلقة حالياً من مالك التطبيق.", "error");
+                            return;
+                        }
+                        renderRoomsForCountry(country);
+                    });
+
+                    document.getElementById("rooms-container").addEventListener("click", function (e) {
+                        const card = e.target.closest("[data-room-id]");
+                        if (!card) return;
+                        const room = state.rooms.find(r => r.id === card.dataset.roomId);
+                        if (room) tryJoinRoom(room);
+                    });
+
+                    // Locked room modal
+                    document.getElementById("btn-cancel-unlock-room").addEventListener("click", function () {
+                        pendingRoom = null;
+                        document.getElementById("modal-room-unlock").classList.add("hidden");
+                    });
+
+                    document.getElementById("btn-confirm-unlock-room").addEventListener("click", function () {
+                        if (!pendingRoom) return;
+                        const code = normalizePin(document.getElementById("unlock-room-code-input").value || "");
+                        if (code === pendingRoom.password) {
+                            const targetRoom = pendingRoom;
+                            pendingRoom = null;
+                            document.getElementById("modal-room-unlock").classList.add("hidden");
+                            enterRoom(targetRoom);
+                        } else {
+                            showToast("❌ رمز الغرفة غير صحيح!", "error");
+                        }
+                    });
+
+                    // Chat room actions
+                    document.getElementById("btn-exit-room").addEventListener("click", exitRoom);
+
+                    document.getElementById("chat-message-form").addEventListener("submit", function (e) {
+                        e.preventDefault();
+                        handleSendMessage();
+                    });
+
+                    document.getElementById("btn-emoji-picker").addEventListener("click", function () {
+                        const pool = ["🌹", "👑", "✨", "🔥", "💎", "❤️", "😂", "👏", "🌙"];
+                        const inp = document.getElementById("chat-message-input");
+                        inp.value += pool[Math.floor(Math.random() * pool.length)];
+                        inp.focus();
+                    });
+
+                    document.getElementById("btn-dismiss-chat-broadcast").addEventListener("click", function () {
+                        document.getElementById("chat-broadcast-box").classList.add("hidden");
+                    });
+
+                    // Delegated profile clicks inside chat feed & users drawer
+                    document.getElementById("chat-feed").addEventListener("click", function (e) {
+                        const target = e.target.closest("[data-profile-user-id]");
+                        if (target) openProfileModal(target.dataset.profileUserId);
+                    });
+
+                    document.getElementById("users-drawer-list").addEventListener("click", function (e) {
+                        const target = e.target.closest("[data-profile-user-id]");
+                        if (target) {
+                            setUsersDrawerOpen(false);
+                            openProfileModal(target.dataset.profileUserId);
+                        }
+                    });
+
+                    // Users drawer toggles
+                    document.getElementById("btn-open-users-drawer").addEventListener("click", function () {
+                        setUsersDrawerOpen(true);
+                    });
+                    document.getElementById("btn-close-users-drawer").addEventListener("click", function () {
+                        setUsersDrawerOpen(false);
+                    });
+                    document.getElementById("users-drawer-backdrop").addEventListener("click", function () {
+                        setUsersDrawerOpen(false);
+                    });
+
+                    // Room master / owner controls inside room
+                    document.getElementById("btn-open-room-controls").addEventListener("click", openRoomControlsModal);
+                    document.getElementById("btn-close-room-controls").addEventListener("click", function () {
+                        document.getElementById("modal-room-controls").classList.add("hidden");
+                    });
+                    document.getElementById("btn-save-room-controls").addEventListener("click", saveRoomControls);
+
+                    // Profile modal events
+                    document.getElementById("btn-close-profile").addEventListener("click", closeProfileModal);
+
+                    document.querySelectorAll("#self-glow-options button").forEach(btn => {
+                        btn.addEventListener("click", function () {
+                            if (!currentUser || currentUser.role === "owner") return;
+                            const chosen = btn.dataset.glow;
+                            if (chosen === "glow-orange-royal") return;
+                            draftSelfGlow = chosen;
+                            document.getElementById("profile-name").className = `text-xl font-black mb-1 ${chosen}`;
+                        });
+                    });
+
+                    document.getElementById("self-avatar-file").addEventListener("change", function (e) {
+                        const file = e.target.files && e.target.files[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = function (ev) {
+                            if (ev.target && typeof ev.target.result === "string") {
+                                draftAvatarData = ev.target.result;
+                                document.getElementById("profile-avatar").src = draftAvatarData;
+                            }
+                        };
+                        reader.readAsDataURL(file);
+                    });
+
+                    document.getElementById("btn-save-self-profile").addEventListener("click", saveSelfProfile);
+                    document.getElementById("btn-grant-member-rank").addEventListener("click", grantRankToTarget);
+
+                    document.getElementById("btn-mod-mute").addEventListener("click", function () {
+                        if (!inspectedUserId || !currentUser) return;
+                        const target = roomParticipants.find(p => p.id === inspectedUserId);
+                        if (!target) return;
+                        target.isMuted = !target.isMuted;
+                        addSystemFeedMessage(
+                            target.isMuted
+                                ? `🔇 قام <strong>${sanitizeText(currentUser.username)}</strong> بكتم <strong>${sanitizeText(target.username)}</strong>`
+                                : `🔊 قام <strong>${sanitizeText(currentUser.username)}</strong> بفك الكتم عن <strong>${sanitizeText(target.username)}</strong>`
+                        );
+                        renderRoomParticipants();
+                        closeProfileModal();
+                        showToast(target.isMuted ? "تم كتم العضو" : "تم فك الكتم", "info");
+                    });
+
+                    document.getElementById("btn-mod-kick").addEventListener("click", function () {
+                        if (!inspectedUserId || !currentUser) return;
+                        const target = roomParticipants.find(p => p.id === inspectedUserId);
+                        if (!target) return;
+                        roomParticipants = roomParticipants.filter(p => p.id !== target.id);
+                        addSystemFeedMessage(`👢 تم طرد <strong>${sanitizeText(target.username)}</strong> بواسطة <strong>${sanitizeText(currentUser.username)}</strong>`);
+                        renderRoomParticipants();
+                        closeProfileModal();
+                        showToast(`تم طرد ${target.username}`, "error");
+                    });
+
+                    document.getElementById("btn-mod-roomban").addEventListener("click", function () {
+                        if (!inspectedUserId || !currentUser || !activeRoom) return;
+                        const target = roomParticipants.find(p => p.id === inspectedUserId);
+                        if (!target) return;
+                        if (!Array.isArray(activeRoom.bannedUserIds)) activeRoom.bannedUserIds = [];
+                        if (!activeRoom.bannedUserIds.includes(target.id)) activeRoom.bannedUserIds.push(target.id);
+                        roomParticipants = roomParticipants.filter(p => p.id !== target.id);
+                        addSystemFeedMessage(`🚫 تم حظر <strong>${sanitizeText(target.username)}</strong> من الغرفة بواسطة <strong>${sanitizeText(currentUser.username)}</strong>`);
+                        renderRoomParticipants();
+                        closeProfileModal();
+                        showToast(`تم حظر ${target.username} من الغرفة`, "error");
+                    });
+
+                    document.getElementById("btn-mod-ipban").addEventListener("click", function () {
+                        if (!inspectedUserId || !currentUser || currentUser.role !== "owner") return;
+                        const target = roomParticipants.find(p => p.id === inspectedUserId);
+                        if (!target) return;
+                        const targetIp = target.ip || "185.94.210.99";
+                        if (!state.bannedIps.includes(targetIp)) state.bannedIps.push(targetIp);
+                        roomParticipants = roomParticipants.filter(p => p.id !== target.id);
+                        addSystemFeedMessage(`⛔ قام <strong class="text-orange-400">مالك التطبيق</strong> بحظر IP المستخدم <strong>${sanitizeText(target.username)}</strong> نهائياً`);
+                        renderRoomParticipants();
+                        closeProfileModal();
+                        showToast(`تم حظر IP (${targetIp}) نهائياً`, "error");
+                    });
+
+                    // Owner panel events
+                    document.getElementById("btn-close-owner-panel").addEventListener("click", function () {
+                        document.getElementById("modal-owner-panel").classList.add("hidden");
+                    });
+
+                    document.querySelectorAll(".owner-tab-btn").forEach(btn => {
+                        btn.addEventListener("click", function () {
+                            selectOwnerTab(btn.dataset.ownerTab);
+                        });
+                    });
+
+                    document.getElementById("btn-save-marquee").addEventListener("click", function () {
+                        if (!currentUser || currentUser.role !== "owner") return;
+                        const txt = (document.getElementById("owner-marquee-input").value || "").trim();
+                        const styleVal = document.getElementById("owner-marquee-style").value;
+                        if (txt) state.marqueeText = txt;
+                        state.marqueeStyle = styleVal;
+                        syncMarquee();
+                        showToast("✅ تم تحديث شريط الترحيب المتحرك", "success");
+                    });
+
+                    document.getElementById("btn-send-global-broadcast").addEventListener("click", function () {
+                        if (!currentUser || currentUser.role !== "owner") return;
+                        const msg = (document.getElementById("owner-broadcast-input").value || "").trim();
+                        if (!msg) {
+                            showToast("اكتب نص الرسالة العامة أولاً", "error");
+                            return;
+                        }
+                        state.globalBroadcast = msg;
+                        document.getElementById("owner-broadcast-input").value = "";
+                        document.getElementById("modal-owner-panel").classList.add("hidden");
+                        refreshLobbyHeader();
+
+                        if (activeRoom) {
+                            document.getElementById("chat-broadcast-text").textContent = msg;
+                            document.getElementById("chat-broadcast-box").classList.remove("hidden");
+                            addSystemFeedMessage(`📢 <strong class="text-orange-400">رسالة عامة من مالك التطبيق:</strong> ${sanitizeText(msg)}`);
+                        }
+                        showToast("📢 تم إرسال الرسالة العامة لكافة الغرف", "gold");
+                    });
+
+                    document.getElementById("btn-clear-global-broadcast").addEventListener("click", function () {
+                        if (!currentUser || currentUser.role !== "owner") return;
+                        state.globalBroadcast = "";
+                        refreshLobbyHeader();
+                        document.getElementById("chat-broadcast-box").classList.add("hidden");
+                        showToast("تم مسح الرسالة العامة", "info");
+                    });
+
+                    document.getElementById("owner-countries-list").addEventListener("click", function (e) {
+                        if (!currentUser || currentUser.role !== "owner") return;
+                        const btn = e.target.closest("[data-toggle-country-id]");
+                        if (!btn) return;
+                        const c = state.countries.find(item => item.id === btn.dataset.toggleCountryId);
+                        if (!c) return;
+                        c.isOpen = !c.isOpen;
+                        renderOwnerCountriesAndRooms();
+                        if (!activeCountry) renderCountries();
+                        showToast(`${c.name} الآن ${c.isOpen ? "مفتوحة" : "مغلقة"}`, "success");
+                    });
+
+                    document.getElementById("btn-owner-add-country").addEventListener("click", function () {
+                        if (!currentUser || currentUser.role !== "owner") return;
+                        const flag = (document.getElementById("owner-new-country-flag").value || "").trim() || "🌍";
+                        const name = (document.getElementById("owner-new-country-name").value || "").trim();
+                        if (!name) {
+                            showToast("اكتب اسم الدولة أولاً", "error");
+                            return;
+                        }
+                        state.countries.push({ id: "c_" + Date.now(), name, flag, isOpen: true });
+                        document.getElementById("owner-new-country-flag").value = "";
+                        document.getElementById("owner-new-country-name").value = "";
+                        renderOwnerCountriesAndRooms();
+                        if (!activeCountry) renderCountries();
+                        showToast(`✅ تمت إضافة دولة ${name}`, "success");
+                    });
+
+                    document.getElementById("btn-owner-create-room").addEventListener("click", function () {
+                        if (!currentUser || currentUser.role !== "owner") return;
+                        const countryId = document.getElementById("owner-room-country-select").value;
+                        const name = (document.getElementById("owner-new-room-name").value || "").trim();
+                        const masterName = (document.getElementById("owner-new-room-master").value || "").trim() || currentUser.username;
+                        const masterPin = normalizePin(document.getElementById("owner-new-room-master-pin").value || "");
+                        const themeClass = document.getElementById("owner-new-room-theme").value || "room-theme-slate";
+                        const password = normalizePin(document.getElementById("owner-new-room-pass").value || "");
+
+                        if (!name) {
+                            showToast("اكتب اسم الغرفة أولاً", "error");
+                            return;
+                        }
+
+                        const newRoomId = "room_" + Date.now();
+                        state.rooms.push({
+                            id: newRoomId,
+                            countryId,
+                            name,
+                            masterName,
+                            themeClass,
+                            welcomeNote: `أهلاً بكم في ${name}`,
+                            password,
+                            bannedUserIds: []
+                        });
+
+                        if (masterPin && masterName.toLowerCase() !== currentUser.username.toLowerCase()) {
+                            const existing = state.grantedAccounts.find(a => a.username.toLowerCase() === masterName.toLowerCase());
+                            if (existing) {
+                                existing.role = "master";
+                                existing.pin = masterPin;
+                                existing.assignedRoomId = newRoomId;
+                            } else {
+                                state.grantedAccounts.push({
+                                    id: "master_" + Date.now(),
+                                    username: masterName,
+                                    pin: masterPin,
+                                    role: "master",
+                                    assignedRoomId: newRoomId,
+                                    glowClass: "glow-purple",
+                                    avatar: DEFAULT_MEMBER_AVATAR,
+                                    bio: `ماستر ${name} ✨`,
+                                    ip: "185.94.210.120"
+                                });
+                            }
+                            renderOwnerGrantedAccounts();
+                        }
+
+                        document.getElementById("owner-new-room-name").value = "";
+                        document.getElementById("owner-new-room-master-pin").value = "";
+                        document.getElementById("owner-new-room-pass").value = "";
+                        renderOwnerCountriesAndRooms();
+                        if (activeCountry && activeCountry.id === countryId) renderRoomsForCountry(activeCountry);
+                        showToast(`✅ تم إنشاء غرفة "${name}"`, "success");
+                    });
+
+                    document.getElementById("btn-owner-delete-room").addEventListener("click", function () {
+                        if (!currentUser || currentUser.role !== "owner") return;
+                        const roomId = document.getElementById("owner-delete-room-select").value;
+                        if (!roomId) return;
+                        const found = state.rooms.find(r => r.id === roomId);
+                        state.rooms = state.rooms.filter(r => r.id !== roomId);
+                        if (activeRoom && activeRoom.id === roomId) {
+                            exitRoom();
+                        }
+                        renderOwnerCountriesAndRooms();
+                        if (activeCountry) renderRoomsForCountry(activeCountry);
+                        showToast(`تم حذف الغرفة "${found ? found.name : ""}"`, "info");
+                    });
+
+                    document.getElementById("btn-owner-grant-account").addEventListener("click", function () {
+                        if (!currentUser || currentUser.role !== "owner") return;
+                        const username = (document.getElementById("owner-grant-name").value || "").trim();
+                        const pin = normalizePin(document.getElementById("owner-grant-pin").value || "");
+                        const role = document.getElementById("owner-grant-role").value;
+                        const glowClass = document.getElementById("owner-grant-glow").value;
+
+                        if (!username || !pin) {
+                            showToast("يرجى إدخال الاسم والرمز السري الممنوح!", "error");
+                            return;
+                        }
+
+                        const existing = state.grantedAccounts.find(a => a.username.toLowerCase() === username.toLowerCase());
+                        if (existing) {
+                            existing.pin = pin;
+                            existing.role = role;
+                            existing.glowClass = glowClass;
+                            if (role === "master" && activeRoom) existing.assignedRoomId = activeRoom.id;
+                        } else {
+                            state.grantedAccounts.push({
+                                id: "granted_" + Date.now(),
+                                username,
+                                pin,
+                                role,
+                                assignedRoomId: (role === "master" && activeRoom) ? activeRoom.id : undefined,
+                                glowClass,
+                                avatar: DEFAULT_MEMBER_AVATAR,
+                                bio: "عضوية ممنوحة برمز سري من مالك التطبيق 👑",
+                                ip: "185.94.210.140"
+                            });
+                        }
+
+                        document.getElementById("owner-grant-name").value = "";
+                        document.getElementById("owner-grant-pin").value = "";
+                        renderOwnerGrantedAccounts();
+                        showToast(`👑 تم منح وقفل الاسم "${username}" بالرمز (${pin})`, "gold");
+                    });
+
+                    document.getElementById("owner-ip-list").addEventListener("click", function (e) {
+                        if (!currentUser || currentUser.role !== "owner") return;
+                        const btn = e.target.closest("[data-unban-ip]");
+                        if (!btn) return;
+                        const ip = btn.dataset.unbanIp;
+                        state.bannedIps = state.bannedIps.filter(item => item !== ip);
+                        renderOwnerBannedIps();
+                        showToast(`تم فك الحظر عن ${ip}`, "success");
+                    });
+                } catch (err) {
+                    console.error("Initialization error:", err);
+                    showToast("حدث خطأ أثناء تشغيل التطبيق", "error");
+                }
+            });
+        })();
+    </script>
 </body>
 </html>
